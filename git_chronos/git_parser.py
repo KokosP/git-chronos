@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -39,12 +40,12 @@ def _iter_refs(repo: Repo):
 
 def get_commits(
     repo_path: str | Path,
-    email: str,
+    email: str | Sequence[str],
     since: date | None = None,
     until: date | None = None,
     all_branches: bool = False,
 ) -> list[Commit]:
-    """Return commits authored by ``email`` in chronological order.
+    """Return commits authored by any given email in chronological order.
 
     ``since`` / ``until`` are inclusive calendar-day bounds; ``None`` removes
     the corresponding bound. By default only the history of the current
@@ -55,13 +56,14 @@ def get_commits(
     except (InvalidGitRepositoryError, NoSuchPathError) as exc:
         raise RepositoryError(f"Not a Git repository: {repo_path}") from exc
 
-    needle = email.strip().lower()
+    addresses = (email,) if isinstance(email, str) else email
+    needles = {address.strip().lower() for address in addresses if address.strip()}
     commits: list[Commit] = []
     try:
         iterator = _iter_refs(repo) if all_branches else repo.iter_commits()
         for item in iterator:
             author_email = (item.author.email or "").lower()
-            if needle and author_email != needle:
+            if needles and author_email not in needles:
                 continue
             ts = item.committed_datetime
             if since and ts.date() < since:

@@ -113,7 +113,7 @@ def status() -> None:
     table.add_column("Setting", style="bold cyan")
     table.add_column("Value")
     table.add_row("Config file", str(cfg.path))
-    table.add_row("Developer", f"{cfg.developer_name} <{cfg.developer_email}>")
+    table.add_row("Developer", f"{cfg.developer_name} <{cfg.developer_email_label}>")
     table.add_row(
         "Rate",
         f"{safe_symbol(console, cfg.currency_symbol, cfg.currency)}"
@@ -177,7 +177,7 @@ def analyze(
 
     if not commits:
         console.print(
-            f"[yellow]No commits by[/] {cfg.developer_email} "
+            f"[yellow]No commits by[/] {cfg.developer_email_label} "
             f"[yellow]in {path.resolve()} for the selected period.[/]"
         )
         console.print("Check [bold]developer.email[/] in the config or widen the period.")

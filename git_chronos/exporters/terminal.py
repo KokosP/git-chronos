@@ -30,7 +30,7 @@ def _meta_table(
     grid = Table.grid(padding=(0, 2))
     grid.add_column(style="bold cyan", justify="right")
     grid.add_column(style="white")
-    grid.add_row("Developer", f"{config.developer_name} <{config.developer_email}>")
+    grid.add_row("Developer", f"{config.developer_name} <{config.developer_email_label}>")
     grid.add_row("Client", config.client_name)
     grid.add_row("Company", config.company_name)
     grid.add_row("Repository", repo_label)

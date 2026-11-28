@@ -51,7 +51,7 @@ def export_excel(
     ws["A2"].font = Font(color=HEADER_COLOR, bold=True)
 
     meta = [
-        ("Developer:", f"{config.developer_name} <{config.developer_email}>"),
+        ("Developer:", f"{config.developer_name} <{config.developer_email_label}>"),
         ("Client:", config.client_name),
         ("Period:", period_label),
         ("Generated:", datetime.now().strftime("%Y-%m-%d %H:%M")),

@@ -68,7 +68,7 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class Config:
     developer_name: str
-    developer_email: str
+    developer_email: str | tuple[str, ...]
     currency: str
     hourly_rate: float
     session_gap_hours: float
@@ -76,6 +76,12 @@ class Config:
     company_name: str
     client_name: str
     path: Path
+
+    @property
+    def developer_email_label(self) -> str:
+        if isinstance(self.developer_email, str):
+            return self.developer_email
+        return ", ".join(self.developer_email)
 
     @property
     def currency_symbol(self) -> str:
@@ -117,10 +123,18 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
             if key not in raw[section]:
                 raise ConfigError(f"{path}: missing {section}.{key}")
 
+    email = raw["developer"]["email"]
+    if isinstance(email, list) and email and all(
+        isinstance(item, str) and item.strip() for item in email
+    ):
+        email = tuple(item.strip() for item in email)
+    elif not isinstance(email, str):
+        raise ConfigError(f"{path}: developer.email must be a string or a non-empty list of emails")
+
     try:
         cfg = Config(
             developer_name=str(raw["developer"]["name"]),
-            developer_email=str(raw["developer"]["email"]),
+            developer_email=email,
             currency=str(raw["finance"]["currency"]).upper(),
             hourly_rate=float(raw["finance"]["hourly_rate"]),
             session_gap_hours=float(raw["algorithm"]["session_gap_hours"]),

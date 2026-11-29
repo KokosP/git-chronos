@@ -67,6 +67,12 @@ git-chronos analyze .   # analyzes the repo in the current directory
 Set `developer.email` in the config to your `git config user.email` — only your
 commits are counted.
 
+If you commit from multiple addresses, list them in the `[developer]` section:
+
+```toml
+email = ["work@example.com", "personal@example.com"]
+```
+
 ---
 
 ## Commands

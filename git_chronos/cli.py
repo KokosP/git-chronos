@@ -13,9 +13,10 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from . import __version__, config as config_module
+from . import __version__
+from . import config as config_module
 from .analyzer import analyze_commits
-from .config import Config, ConfigError
+from .config import Config, ConfigError, normalize_csv_delimiter
 from .exporters.csv import export_csv
 from .exporters.excel import export_excel
 from .exporters.terminal import render_terminal, safe_symbol
@@ -152,6 +153,9 @@ def analyze(
     rate: Optional[float] = typer.Option(
         None, "--rate", "-r", help="Override hourly rate from the config."
     ),
+    delimiter: Optional[str] = typer.Option(
+        None, "--delimiter", help="CSV delimiter: ',', ';', or '\\t'."
+    ),
     all_branches: bool = typer.Option(
         False, "--all", help="Count commits across all branches, not only HEAD."
     ),
@@ -162,6 +166,12 @@ def analyze(
         cfg = replace(cfg, currency=currency.strip().upper())
     if rate is not None:
         cfg = replace(cfg, hourly_rate=rate)
+    if delimiter is not None:
+        try:
+            delimiter = normalize_csv_delimiter(delimiter)
+        except ValueError as exc:
+            console.print(f"[bold red]Invalid --delimiter:[/] {exc}")
+            raise typer.Exit(code=2) from exc
     if created:
         console.print(
             f"[yellow]No config found — created default:[/] {cfg.path}\n"
@@ -203,5 +213,5 @@ def analyze(
         console.print(f"[green]Excel invoice saved:[/] {out_path}")
 
     if export is Export.csv:
-        out_path = export_csv(result, cfg, Path.cwd(), period_label)
+        out_path = export_csv(result, cfg, Path.cwd(), period_label, delimiter=delimiter)
         console.print(f"[green]CSV report saved:[/] {out_path}")

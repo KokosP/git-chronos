@@ -235,6 +235,15 @@ No external APIs. No AI services. Python 3.10+.
 
 ---
 
+<div align="center">
+
+If Git-Chronos saved you a timesheet, consider giving it a
+[star](https://github.com/KokosP/git-chronos) — it helps other freelancers find it.
+
+</div>
+
+---
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE).

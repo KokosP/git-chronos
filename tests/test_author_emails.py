@@ -45,3 +45,31 @@ def test_rejects_empty_author_email_lists(tmp_path, email):
 
     with pytest.raises(ConfigError, match=r"developer\.email"):
         load_config(config_path)
+
+
+@pytest.mark.parametrize("delimiter", ["|", "", "tab", "\\n"])
+def test_rejects_invalid_csv_delimiters(tmp_path, delimiter):
+    config_path = tmp_path / ".git-chronos.toml"
+    write_config(config_path, "work@example.test")
+    data = toml.load(config_path)
+    data["reporting"]["csv_delimiter"] = delimiter
+    config_path.write_text(toml.dumps(data), encoding="utf-8")
+
+    with pytest.raises(ConfigError, match=r"csv_delimiter"):
+        load_config(config_path)
+
+
+@pytest.mark.parametrize(
+    ("delimiter", "expected"),
+    [(",", ","), (";", ";"), ("\t", "\t"), (r"\t", "\t")],
+)
+def test_accepts_supported_csv_delimiters(tmp_path, delimiter, expected):
+    config_path = tmp_path / ".git-chronos.toml"
+    write_config(config_path, "work@example.test")
+    data = toml.load(config_path)
+    data["reporting"]["csv_delimiter"] = delimiter
+    config_path.write_text(toml.dumps(data), encoding="utf-8")
+
+    config, _ = load_config(config_path)
+
+    assert config.csv_delimiter == expected

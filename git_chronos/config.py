@@ -27,6 +27,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "reporting": {
         "company_name": "Freelance Inc.",
         "client_name": "Best Customer LLC",
+        "csv_delimiter": ",",
     },
 }
 
@@ -65,6 +66,17 @@ class ConfigError(Exception):
     """Raised when the configuration file is missing or invalid."""
 
 
+def normalize_csv_delimiter(value: str) -> str:
+    """Return the CSV delimiter or raise a clear error for unsupported values."""
+    if not isinstance(value, str):
+        raise ValueError("must be ',', ';', or '\\t'")
+    if value == r"\t":
+        return "\t"
+    if value in {",", ";", "\t"}:
+        return value
+    raise ValueError("must be ',', ';', or '\\t'")
+
+
 @dataclass(frozen=True)
 class Config:
     developer_name: str
@@ -76,6 +88,7 @@ class Config:
     company_name: str
     client_name: str
     path: Path
+    csv_delimiter: str = ","
 
     @property
     def developer_email_label(self) -> str:
@@ -132,6 +145,11 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
         raise ConfigError(f"{path}: developer.email must be a string or a non-empty list of emails")
 
     try:
+        csv_delimiter = normalize_csv_delimiter(raw["reporting"].get("csv_delimiter", ","))
+    except ValueError as exc:
+        raise ConfigError(f"{path}: reporting.csv_delimiter {exc}") from exc
+
+    try:
         cfg = Config(
             developer_name=str(raw["developer"]["name"]),
             developer_email=email,
@@ -142,6 +160,7 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
             company_name=str(raw["reporting"]["company_name"]),
             client_name=str(raw["reporting"]["client_name"]),
             path=path,
+            csv_delimiter=csv_delimiter,
         )
     except (TypeError, ValueError) as exc:
         raise ConfigError(f"{path}: invalid value ({exc})") from exc

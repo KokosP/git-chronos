@@ -92,6 +92,7 @@ email = ["work@example.com", "personal@example.com"]
 | `--since` / `--until` | Date bounds `YYYY-MM-DD` (required for `--period custom`) |
 | `--currency`, `-c` | Override currency for this run (`USD`, `EUR`, `GBP`, …) |
 | `--rate`, `-r` | Override the hourly rate for this run |
+| `--delimiter` | CSV delimiter: `,` (default), `;`, or `\\t` |
 | `--all` | Count commits across all branches and tags, not only HEAD |
 
 ```bash
@@ -142,6 +143,8 @@ date,sessions,hours,rate,amount,tasks
 - Columns: `date, sessions, hours, rate, amount, tasks`.
 - Raw numbers with no currency symbols, so the columns stay numeric. Dates are `YYYY-MM-DD`.
 - UTF-8 with a BOM, so Excel opens it correctly.
+- The delimiter defaults to `,`; set `[reporting].csv_delimiter` or pass
+  `--delimiter` with `--export csv` for European Excel (`;`) or tab-separated output.
 - A CSV has no formatting: Excel may show `########` for dates until the column
   is auto-fitted. Use `--export excel` for a styled invoice.
 
@@ -167,6 +170,7 @@ first_commit_buffer_mins = 30      # "Warm-up" time before the first commit of a
 [reporting]
 company_name = "Freelance Inc."
 client_name = "Best Customer LLC"
+csv_delimiter = ","              # CSV output: ",", ";", or "\\t"
 ```
 
 Known symbols: `$`, `€`, `£`, `¥`, `₹`, `₽`, `₴`, `₸` and more — any other ISO

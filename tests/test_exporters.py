@@ -1,0 +1,98 @@
+# Copyright (c) sbgid.com
+
+"""Exporter coverage with in-memory results: no git repository, no config file."""
+
+import csv
+import io
+from datetime import date, datetime
+from pathlib import Path
+
+from openpyxl import load_workbook
+from rich.console import Console
+
+from git_chronos.analyzer import AnalysisResult, DayReport, Session
+from git_chronos.config import Config
+from git_chronos.exporters.csv import HEADERS as CSV_HEADERS
+from git_chronos.exporters.csv import export_csv
+from git_chronos.exporters.excel import export_excel
+from git_chronos.exporters.terminal import render_terminal
+
+
+def _config(tmp_path):
+    return Config(
+        developer_name="Ada",
+        developer_email="ada@example.com",
+        currency="EUR",
+        hourly_rate=50.0,
+        session_gap_hours=2.0,
+        first_commit_buffer_mins=30,
+        company_name="Ada Ltd",
+        client_name="Customer LLC",
+        path=tmp_path / ".git-chronos.toml",
+    )
+
+
+def _result():
+    return AnalysisResult(
+        days=[
+            DayReport(day=date(2026, 11, 13), sessions=[
+                Session(datetime(2026, 11, 13, 9), datetime(2026, 11, 13, 11), [], "alpha"),
+                Session(datetime(2026, 11, 13, 14), datetime(2026, 11, 13, 15), [], "beta"),
+            ]),
+            DayReport(day=date(2026, 11, 14), sessions=[
+                Session(datetime(2026, 11, 14, 10), datetime(2026, 11, 14, 11, 30), [], "alpha"),
+            ]),
+        ],
+        hourly_rate=50.0,
+        currency="EUR",
+        task_hours={"alpha": 3.5, "beta": 1.0},
+    )
+
+
+def test_csv_exporter_writes_headers_and_one_row_per_day(tmp_path):
+    path = export_csv(_result(), _config(tmp_path), tmp_path, "13-14 Nov")
+
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.reader(handle))
+
+    assert rows[0] == CSV_HEADERS
+    assert rows[1][:5] == ["2026-11-13", "2", "3.00", "50.00", "150.00"]
+    assert rows[1][5] == "alpha, beta"
+    assert rows[2][:5] == ["2026-11-14", "1", "1.50", "50.00", "75.00"]
+    assert len(rows) == 3
+
+
+def test_excel_exporter_writes_data_and_sum_formulas(tmp_path):
+    path = export_excel(_result(), _config(tmp_path), tmp_path, "13-14 Nov")
+
+    wb = load_workbook(path)
+    ws = wb["Invoice"]
+    assert ws["A1"].value == "Ada Ltd"
+    assert ws["B6"].value == "13-14 Nov"
+    assert [ws.cell(row=10, column=c).value for c in range(1, 7)] == [
+        "Date", "Sessions", "Hours", "Rate", "Amount", "Tasks"
+    ]
+    assert ws["A11"].value.date() == date(2026, 11, 13)
+    assert ws["C11"].value == 3.0
+    assert ws["E11"].value == "=C11*D11"
+    assert ws["F11"].value == "alpha, beta"
+    assert ws["A13"].value == "TOTAL"
+    assert ws["C13"].value == "=SUM(C11:C12)"
+    assert ws["E13"].value == "=SUM(E11:E12)"
+
+
+def test_terminal_exporter_renders_with_a_non_utf8_console(tmp_path):
+    class AsciiStream(io.StringIO):
+        encoding = "ascii"
+
+    stream = AsciiStream()
+    console = Console(file=stream, force_terminal=False, width=100)
+
+    render_terminal(_result(), _config(tmp_path), "example/repo", "13-14 Nov", console=console)
+
+    output = stream.getvalue()
+    assert "GIT-CHRONOS" in output
+    assert "2026-11-13" in output
+    assert "alpha" in output
+    assert "Total due" in output
+    assert "EUR" in output  # fallback for the unsupported euro symbol

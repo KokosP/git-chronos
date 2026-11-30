@@ -17,6 +17,7 @@ from . import __version__, config as config_module
 from .analyzer import analyze_commits
 from .config import Config, ConfigError
 from .exporters.csv import export_csv
+from .exporters.html import export_html
 from .exporters.excel import export_excel
 from .exporters.terminal import render_terminal, safe_symbol
 from .git_parser import RepositoryError, get_commits
@@ -41,6 +42,7 @@ class Export(str, enum.Enum):
     terminal = "terminal"
     excel = "excel"
     csv = "csv"
+    html = "html"
     both = "both"
 
 
@@ -205,3 +207,7 @@ def analyze(
     if export is Export.csv:
         out_path = export_csv(result, cfg, Path.cwd(), period_label)
         console.print(f"[green]CSV report saved:[/] {out_path}")
+
+    if export is Export.html:
+        out_path = export_html(result, cfg, Path.cwd(), period_label)
+        console.print(f"[green]HTML report saved:[/] {out_path}")    

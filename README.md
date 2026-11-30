@@ -27,7 +27,7 @@ reconstructs billable sessions automatically:
 - **Zero manual tracking** — hours are derived from real commits, not timers.
 - **Session-aware** — gaps longer than a threshold count as unpaid breaks; a warm-up buffer is added before each session's first commit.
 - **Task attribution** — `TASK-123:` or `feature:` prefixes map sessions to tasks.
-- **Three report styles** — a Rich terminal dashboard, a corporate Excel invoice with real `=SUM()` formulas, and a plain CSV for spreadsheets and scripts.
+- **Four report styles** — a Rich terminal dashboard, a corporate Excel invoice with real `=SUM()` formulas, a plain CSV for spreadsheets and scripts, and a self-contained HTML invoice you can email or archive.
 - **Private by design** — 100% offline; nothing leaves your machine.
 
 ---
@@ -88,7 +88,7 @@ email = ["work@example.com", "personal@example.com"]
 | Flag | Description |
 |---|---|
 | `--period`, `-p` | `week`, `month` (default), or `custom` |
-| `--export`, `-e` | `terminal` (default), `excel`, `csv`, or `both` (terminal + excel) |
+| `--export`, `-e` | `terminal` (default), `excel`, `csv`, `html`, or `both` (terminal + excel) |
 | `--since` / `--until` | Date bounds `YYYY-MM-DD` (required for `--period custom`) |
 | `--currency`, `-c` | Override currency for this run (`USD`, `EUR`, `GBP`, …) |
 | `--rate`, `-r` | Override the hourly rate for this run |
@@ -99,6 +99,7 @@ git-chronos analyze ~/work/client-app --period month --export both
 git-chronos analyze . --period custom --since 2026-10-01 --until 2026-10-15
 git-chronos analyze . --all --currency EUR --rate 40
 git-chronos analyze . --export csv
+git-chronos analyze . --export html
 ```
 
 ---
@@ -214,6 +215,7 @@ git-chronos/
 │       ├── __init__.py
 │       ├── csv.py             # Plain .csv report (stdlib csv)
 │       ├── excel.py           # Styled .xlsx invoice (openpyxl)
+│       ├── html.py            # Self-contained .html invoice (stdlib)
 │       └── terminal.py        # Rich dashboard
 ├── docs/                      # Demo assets for this README
 ├── pyproject.toml

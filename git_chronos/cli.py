@@ -19,6 +19,7 @@ from .config import Config, ConfigError
 from .exporters.csv import export_csv
 from .exporters.html import export_html
 from .exporters.excel import export_excel
+from .exporters.json import format_json
 from .exporters.terminal import render_terminal, safe_symbol
 from .git_parser import RepositoryError, get_commits
 
@@ -42,30 +43,31 @@ class Export(str, enum.Enum):
     terminal = "terminal"
     excel = "excel"
     csv = "csv"
+    json = "json"
     html = "html"
     both = "both"
 
 
-def _load_or_fail() -> tuple[Config, bool]:
+def _load_or_fail(output: Console) -> tuple[Config, bool]:
     try:
         return config_module.load_config()
     except ConfigError as exc:
-        console.print(f"[bold red]Config error:[/] {exc}")
+        output.print(f"[bold red]Config error:[/] {exc}")
         raise typer.Exit(code=1) from exc
 
 
-def _parse_day(value: str, option: str) -> date:
+def _parse_day(value: str, option: str, output: Console) -> date:
     try:
         return datetime.strptime(value, "%Y-%m-%d").date()
     except ValueError:
-        console.print(
+        output.print(
             f"[bold red]Invalid date for {option}:[/] {value} (expected YYYY-MM-DD)"
         )
         raise typer.Exit(code=2)
 
 
 def _resolve_period(
-    period: Period, since: Optional[str], until: Optional[str]
+    period: Period, since: Optional[str], until: Optional[str], output: Console
 ) -> tuple[date | None, date | None, str]:
     today = date.today()
     if period is Period.week:
@@ -73,15 +75,15 @@ def _resolve_period(
     if period is Period.month:
         return today - timedelta(days=30), today, "Last 30 days"
     if since is None:
-        console.print(
+        output.print(
             "[bold red]--period custom requires --since YYYY-MM-DD[/] "
             "(--until is optional, defaults to today)"
         )
         raise typer.Exit(code=2)
-    since_d = _parse_day(since, "--since")
-    until_d = _parse_day(until, "--until") if until else today
+    since_d = _parse_day(since, "--since", output)
+    until_d = _parse_day(until, "--until", output) if until else today
     if until_d < since_d:
-        console.print("[bold red]--until must not be earlier than --since[/]")
+        output.print("[bold red]--until must not be earlier than --since[/]")
         raise typer.Exit(code=2)
     return since_d, until_d, f"{since_d.isoformat()} — {until_d.isoformat()}"
 
@@ -107,7 +109,7 @@ def init(
 @app.command()
 def status() -> None:
     """Validate the configuration file and show current settings."""
-    cfg, created = _load_or_fail()
+    cfg, created = _load_or_fail(console)
     if created:
         console.print(
             f"[yellow]No config found — created default:[/] {cfg.path}\n"
@@ -159,28 +161,29 @@ def analyze(
     ),
 ) -> None:
     """Analyze a repository and report billable time."""
-    cfg, created = _load_or_fail()
+    diagnostics = Console(stderr=True) if export is Export.json else console
+    cfg, created = _load_or_fail(diagnostics)
     if currency:
         cfg = replace(cfg, currency=currency.strip().upper())
     if rate is not None:
         cfg = replace(cfg, hourly_rate=rate)
     if created:
-        console.print(
+        diagnostics.print(
             f"[yellow]No config found — created default:[/] {cfg.path}\n"
             "Set [bold]developer.email[/] to your Git author email and re-run.\n"
         )
 
-    since_d, until_d, period_label = _resolve_period(period, since, until)
+    since_d, until_d, period_label = _resolve_period(period, since, until, diagnostics)
 
     try:
         commits = get_commits(
             path, cfg.developer_email, since_d, until_d, all_branches=all_branches
         )
     except RepositoryError as exc:
-        console.print(f"[bold red]Repository error:[/] {exc}")
+        diagnostics.print(f"[bold red]Repository error:[/] {exc}")
         raise typer.Exit(code=1) from exc
 
-    if not commits:
+    if not commits and export is not Export.json:
         console.print(
             f"[yellow]No commits by[/] {cfg.developer_email_label} "
             f"[yellow]in {path.resolve()} for the selected period.[/]"
@@ -195,6 +198,15 @@ def analyze(
         hourly_rate=cfg.hourly_rate,
         currency=cfg.currency,
     )
+    if export is Export.json:
+        try:
+            payload = format_json(result, period_label)
+        except ValueError as exc:
+            diagnostics.print(f"[bold red]JSON export error:[/] {exc}")
+            raise typer.Exit(code=1) from exc
+        typer.echo(payload)
+        return
+
     repo_label = str(Path(path).resolve())
 
     if export in (Export.terminal, Export.both):

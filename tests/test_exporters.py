@@ -4,6 +4,7 @@
 
 import csv
 import io
+from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 
@@ -60,6 +61,35 @@ def test_csv_exporter_writes_headers_and_one_row_per_day(tmp_path):
     assert rows[1][5] == "alpha, beta"
     assert rows[2][:5] == ["2026-11-14", "1", "1.50", "50.00", "75.00"]
     assert len(rows) == 3
+
+
+def test_csv_exporter_uses_semicolon_delimiter(tmp_path):
+    path = export_csv(
+        _result(), replace(_config(tmp_path), csv_delimiter=";"), tmp_path, "13-14 Nov"
+    )
+    header = path.read_text(encoding="utf-8-sig").splitlines()[0]
+    assert header == "date;sessions;hours;rate;amount;tasks"
+
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.reader(handle, delimiter=";"))
+
+    assert rows[0] == CSV_HEADERS
+    assert rows[1][:5] == ["2026-11-13", "2", "3.00", "50.00", "150.00"]
+    assert rows[1][5] == "alpha, beta"
+
+
+def test_csv_exporter_uses_tab_delimiter(tmp_path):
+    path = export_csv(
+        _result(), replace(_config(tmp_path), csv_delimiter="\t"), tmp_path, "13-14 Nov"
+    )
+    header = path.read_text(encoding="utf-8-sig").splitlines()[0]
+    assert header == "date\tsessions\thours\trate\tamount\ttasks"
+
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.reader(handle, delimiter="\t"))
+
+    assert rows[0] == CSV_HEADERS
+    assert rows[1][:5] == ["2026-11-13", "2", "3.00", "50.00", "150.00"]
 
 
 def test_excel_exporter_writes_data_and_sum_formulas(tmp_path):

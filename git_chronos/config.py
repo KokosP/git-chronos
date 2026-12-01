@@ -27,8 +27,22 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "reporting": {
         "company_name": "Freelance Inc.",
         "client_name": "Best Customer LLC",
+        "csv_delimiter": ",",
     },
 }
+
+ALLOWED_CSV_DELIMITERS = (",", ";", "\t")
+
+
+def parse_csv_delimiter(value: str) -> str:
+    """Normalize a CSV delimiter; accept ``,``, ``;``, or tab (also written ``\\t``)."""
+    delimiter = "\t" if value == r"\t" else value
+    if delimiter not in ALLOWED_CSV_DELIMITERS:
+        raise ValueError(
+            f"unsupported CSV delimiter {value!r}; use ',', ';', or '\\t' (tab)"
+        )
+    return delimiter
+
 
 CURRENCY_SYMBOLS = {
     "USD": "$",
@@ -76,6 +90,7 @@ class Config:
     company_name: str
     client_name: str
     path: Path
+    csv_delimiter: str = ","
 
     @property
     def developer_email_label(self) -> str:
@@ -132,6 +147,14 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
         raise ConfigError(f"{path}: developer.email must be a string or a non-empty list of emails")
 
     try:
+        raw_delimiter = raw["reporting"].get("csv_delimiter", ",")
+        if not isinstance(raw_delimiter, str):
+            raise ConfigError(f"{path}: reporting.csv_delimiter must be a string")
+        try:
+            csv_delimiter = parse_csv_delimiter(raw_delimiter)
+        except ValueError as exc:
+            raise ConfigError(f"{path}: reporting.csv_delimiter: {exc}") from exc
+
         cfg = Config(
             developer_name=str(raw["developer"]["name"]),
             developer_email=email,
@@ -142,6 +165,7 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
             company_name=str(raw["reporting"]["company_name"]),
             client_name=str(raw["reporting"]["client_name"]),
             path=path,
+            csv_delimiter=csv_delimiter,
         )
     except (TypeError, ValueError) as exc:
         raise ConfigError(f"{path}: invalid value ({exc})") from exc

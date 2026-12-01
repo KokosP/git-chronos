@@ -93,12 +93,14 @@ email = ["work@example.com", "personal@example.com"]
 | `--currency`, `-c` | Override currency for this run (`USD`, `EUR`, `GBP`, …) |
 | `--rate`, `-r` | Override the hourly rate for this run |
 | `--all` | Count commits across all branches and tags, not only HEAD |
+| `--delimiter` | CSV field delimiter: `,`, `;`, or tab. Overrides `[reporting] csv_delimiter` |
 
 ```bash
 git-chronos analyze ~/work/client-app --period month --export both
 git-chronos analyze . --period custom --since 2026-10-01 --until 2026-10-15
 git-chronos analyze . --all --currency EUR --rate 40
 git-chronos analyze . --export csv
+git-chronos analyze . --export csv --delimiter ";"
 git-chronos analyze . --export html
 ```
 
@@ -143,6 +145,9 @@ date,sessions,hours,rate,amount,tasks
 - Columns: `date, sessions, hours, rate, amount, tasks`.
 - Raw numbers with no currency symbols, so the columns stay numeric. Dates are `YYYY-MM-DD`.
 - UTF-8 with a BOM, so Excel opens it correctly.
+- Default delimiter is a comma. Use `--delimiter ";"` or `[reporting] csv_delimiter`
+  if your locale (for example Excel in many European countries) expects semicolons.
+  Tab is also accepted (`--delimiter '\t'` or `csv_delimiter = "\t"`).
 - A CSV has no formatting: Excel may show `########` for dates until the column
   is auto-fitted. Use `--export excel` for a styled invoice.
 
@@ -168,6 +173,7 @@ first_commit_buffer_mins = 30      # "Warm-up" time before the first commit of a
 [reporting]
 company_name = "Freelance Inc."
 client_name = "Best Customer LLC"
+csv_delimiter = ","                # Optional: ",", ";", or "\t" (tab)
 ```
 
 Known symbols: `$`, `€`, `£`, `¥`, `₹`, `₽`, `₴`, `₸` and more — any other ISO

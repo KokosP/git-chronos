@@ -88,7 +88,7 @@ email = ["work@example.com", "personal@example.com"]
 | Flag | Description |
 |---|---|
 | `--period`, `-p` | `week`, `month` (default), or `custom` |
-| `--export`, `-e` | `terminal` (default), `excel`, `csv`, `html`, or `both` (terminal + excel) |
+| `--export`, `-e` | `terminal` (default), `excel`, `csv`, `json`, `html`, or `both` (terminal + excel) |
 | `--since` / `--until` | Date bounds `YYYY-MM-DD` (required for `--period custom`) |
 | `--currency`, `-c` | Override currency for this run (`USD`, `EUR`, `GBP`, …) |
 | `--rate`, `-r` | Override the hourly rate for this run |
@@ -150,6 +150,38 @@ date,sessions,hours,rate,amount,tasks
   Tab is also accepted (`--delimiter '\t'` or `csv_delimiter = "\t"`).
 - A CSV has no formatting: Excel may show `########` for dates until the column
   is auto-fitted. Use `--export excel` for a styled invoice.
+
+## JSON report
+
+`--export json` writes a single JSON object to stdout and sends diagnostics to
+stderr. Pipe the report to another command or redirect it to a file.
+
+```bash
+git-chronos analyze . --export json | python -m json.tool
+```
+
+```json
+{
+  "period_label": "Last 30 days",
+  "currency": "USD",
+  "hourly_rate": 25.0,
+  "days": [
+    {"date": "2026-11-13", "sessions": 1, "hours": 1.0, "amount": 25.0, "tasks": ["DEMO-2"]}
+  ],
+  "task_hours": {"DEMO-2": 1.0},
+  "total_hours": 1.0,
+  "total_amount": 25.0
+}
+```
+
+Daily hours and amounts follow CSV rounding. Task hours and period totals are
+rounded after aggregation, so totals can differ from the sum of rounded rows.
+With no matching commits, `days` and `task_hours` are empty and both totals are zero.
+With the default history selection, a newly initialized repository with no commits
+exits with code 1 and reports a history error on stderr.
+
+The Python `export_json()` file exporter uses second-resolution filenames.
+Calls in the same second to the same output directory can overwrite the first file.
 
 ---
 

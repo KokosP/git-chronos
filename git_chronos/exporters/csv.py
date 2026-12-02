@@ -24,7 +24,7 @@ def export_csv(
 
     # utf-8-sig adds a BOM so Excel detects UTF-8; newline="" is required by csv
     with open(out_path, "w", newline="", encoding="utf-8-sig") as f:
-        writer = csv.writer(f)
+        writer = csv.writer(f, delimiter=config.csv_delimiter)
         writer.writerow(HEADERS)
         for day in result.days:
             hours = round(day.hours, 2)

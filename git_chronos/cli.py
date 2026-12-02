@@ -157,6 +157,11 @@ def analyze(
     all_branches: bool = typer.Option(
         False, "--all", help="Count commits across all branches, not only HEAD."
     ),
+    delimiter: Optional[str] = typer.Option(
+        None,
+        "--delimiter",
+        help="CSV field delimiter: ',', ';', or tab. Overrides [reporting] csv_delimiter.",
+    ),
 ) -> None:
     """Analyze a repository and report billable time."""
     cfg, created = _load_or_fail()
@@ -164,6 +169,12 @@ def analyze(
         cfg = replace(cfg, currency=currency.strip().upper())
     if rate is not None:
         cfg = replace(cfg, hourly_rate=rate)
+    if delimiter is not None:
+        try:
+            cfg = replace(cfg, csv_delimiter=config_module.parse_csv_delimiter(delimiter))
+        except ValueError as exc:
+            console.print(f"[bold red]Invalid --delimiter:[/] {exc}")
+            raise typer.Exit(code=2)
     if created:
         console.print(
             f"[yellow]No config found — created default:[/] {cfg.path}\n"

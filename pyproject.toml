@@ -27,6 +27,7 @@ dependencies = [
     "toml>=0.10.2",
     "rich>=13.4",
     "openpyxl>=3.1.2",
+    "textual>=1.0",
 ]
 
 [project.optional-dependencies]

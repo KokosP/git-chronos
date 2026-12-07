@@ -82,6 +82,7 @@ email = ["work@example.com", "personal@example.com"]
 | `git-chronos init` | Creates the default `~/.git-chronos.toml` config file (`--force` to overwrite) |
 | `git-chronos status` | Validates the config and prints current settings |
 | `git-chronos analyze [PATH]` | Analyzes the repository at `PATH` (default: `.`) |
+| `git-chronos tui [PATH]` | Opens the analyzed period in an interactive, read-only terminal UI |
 
 ### `analyze` options
 
@@ -102,6 +103,15 @@ git-chronos analyze . --all --currency EUR --rate 40
 git-chronos analyze . --export csv
 git-chronos analyze . --export csv --delimiter ";"
 git-chronos analyze . --export html
+```
+
+`tui` takes the same `--period`, `--since`/`--until`, `--currency`, `--rate` and
+`--all` options as `analyze`. It shows the summary (repository, period, rate,
+total) above a scrollable tree of days, sessions and commits. Navigate with the
+arrow keys, collapse or expand a node with Enter, and quit with `q` or Ctrl+C.
+
+```bash
+git-chronos tui . --period custom --since 2026-10-01
 ```
 
 ---
@@ -245,10 +255,12 @@ flowchart LR
 git-chronos/
 ├── git_chronos/
 │   ├── __init__.py
-│   ├── cli.py                 # Typer commands: init / status / analyze
+│   ├── cli.py                 # Typer commands: init / status / analyze / tui
 │   ├── config.py              # ~/.git-chronos.toml loading & validation
 │   ├── git_parser.py          # Commit extraction via GitPython
 │   ├── analyzer.py            # Sessions, buffers, task detection
+│   ├── tui/
+│   │   └── app.py             # Textual session browser (git-chronos tui)
 │   └── exporters/
 │       ├── __init__.py
 │       ├── csv.py             # Plain .csv report (stdlib csv)
@@ -270,6 +282,7 @@ git-chronos/
 | `toml` | Config parsing |
 | `rich` | Terminal dashboard |
 | `openpyxl` | Excel invoice generation |
+| `textual` | Interactive terminal UI (`git-chronos tui`) |
 
 No external APIs. No AI services. Python 3.10+.
 

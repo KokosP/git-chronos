@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import enum
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Optional
@@ -14,7 +14,7 @@ from rich.console import Console
 from rich.table import Table
 
 from . import __version__, config as config_module
-from .analyzer import analyze_commits
+from .analyzer import AnalysisResult, analyze_commits
 from .config import Config, ConfigError
 from .exporters.csv import export_csv
 from .exporters.html import export_html
@@ -132,52 +132,52 @@ def status() -> None:
     table.add_row("Client", cfg.client_name)
     console.print(table)
 
+# Options shared by every command that analyzes a repository, so `analyze` and
+# `tui` cannot drift apart.
+PATH_ARGUMENT = typer.Argument(Path("."), help="Path to the Git repository to analyze.")
+PERIOD_OPTION = typer.Option(Period.month, "--period", "-p", help="Reporting period.")
+SINCE_OPTION = typer.Option(None, "--since", help="Start date YYYY-MM-DD (custom period).")
+UNTIL_OPTION = typer.Option(
+    None, "--until", help="End date YYYY-MM-DD (custom period, default: today)."
+)
+CURRENCY_OPTION = typer.Option(
+    None, "--currency", "-c", help="Override currency, e.g. USD, EUR, GBP."
+)
+RATE_OPTION = typer.Option(None, "--rate", "-r", help="Override hourly rate from the config.")
+ALL_BRANCHES_OPTION = typer.Option(
+    False, "--all", help="Count commits across all branches, not only HEAD."
+)
 
-@app.command()
-def analyze(
-    path: Path = typer.Argument(
-        Path("."), help="Path to the Git repository to analyze."
-    ),
-    period: Period = typer.Option(
-        Period.month, "--period", "-p", help="Reporting period."
-    ),
-    export: Export = typer.Option(
-        Export.terminal, "--export", "-e", help="Output format."
-    ),
-    since: Optional[str] = typer.Option(
-        None, "--since", help="Start date YYYY-MM-DD (custom period)."
-    ),
-    until: Optional[str] = typer.Option(
-        None, "--until", help="End date YYYY-MM-DD (custom period, default: today)."
-    ),
-    currency: Optional[str] = typer.Option(
-        None, "--currency", "-c", help="Override currency, e.g. USD, EUR, GBP."
-    ),
-    rate: Optional[float] = typer.Option(
-        None, "--rate", "-r", help="Override hourly rate from the config."
-    ),
-    all_branches: bool = typer.Option(
-        False, "--all", help="Count commits across all branches, not only HEAD."
-    ),
-    delimiter: Optional[str] = typer.Option(
-        None,
-        "--delimiter",
-        help="CSV field delimiter: ',', ';', or tab. Overrides [reporting] csv_delimiter.",
-    ),
-) -> None:
-    """Analyze a repository and report billable time."""
-    diagnostics = Console(stderr=True) if export is Export.json else console
+
+@dataclass(frozen=True)
+class _Report:
+    config: Config
+    result: AnalysisResult
+    period_label: str
+    repo_label: str
+
+
+def _build_report(
+    path: Path,
+    period: Period,
+    since: Optional[str],
+    until: Optional[str],
+    currency: Optional[str],
+    rate: Optional[float],
+    all_branches: bool,
+    diagnostics: Console,
+    allow_empty: bool = False,
+) -> _Report:
+    """Config -> commits -> analysis, with CLI overrides applied.
+
+    Exits with a message on config/repository errors, and (unless
+    ``allow_empty``) when the period has no commits by the configured author.
+    """
     cfg, created = _load_or_fail(diagnostics)
     if currency:
         cfg = replace(cfg, currency=currency.strip().upper())
     if rate is not None:
         cfg = replace(cfg, hourly_rate=rate)
-    if delimiter is not None:
-        try:
-            cfg = replace(cfg, csv_delimiter=config_module.parse_csv_delimiter(delimiter))
-        except ValueError as exc:
-            console.print(f"[bold red]Invalid --delimiter:[/] {exc}")
-            raise typer.Exit(code=2)
     if created:
         diagnostics.print(
             f"[yellow]No config found — created default:[/] {cfg.path}\n"
@@ -194,7 +194,7 @@ def analyze(
         diagnostics.print(f"[bold red]Repository error:[/] {exc}")
         raise typer.Exit(code=1) from exc
 
-    if not commits and export is not Export.json:
+    if not commits and not allow_empty:
         console.print(
             f"[yellow]No commits by[/] {cfg.developer_email_label} "
             f"[yellow]in {path.resolve()} for the selected period.[/]"
@@ -209,6 +209,45 @@ def analyze(
         hourly_rate=cfg.hourly_rate,
         currency=cfg.currency,
     )
+    return _Report(cfg, result, period_label, str(Path(path).resolve()))
+
+
+@app.command()
+def analyze(
+    path: Path = PATH_ARGUMENT,
+    period: Period = PERIOD_OPTION,
+    export: Export = typer.Option(
+        Export.terminal, "--export", "-e", help="Output format."
+    ),
+    since: Optional[str] = SINCE_OPTION,
+    until: Optional[str] = UNTIL_OPTION,
+    currency: Optional[str] = CURRENCY_OPTION,
+    rate: Optional[float] = RATE_OPTION,
+    all_branches: bool = ALL_BRANCHES_OPTION,
+    delimiter: Optional[str] = typer.Option(
+        None,
+        "--delimiter",
+        help="CSV field delimiter: ',', ';', or tab. Overrides [reporting] csv_delimiter.",
+    ),
+) -> None:
+    """Analyze a repository and report billable time."""
+    diagnostics = Console(stderr=True) if export is Export.json else console
+    csv_delimiter = None
+    if delimiter is not None:
+        try:
+            csv_delimiter = config_module.parse_csv_delimiter(delimiter)
+        except ValueError as exc:
+            console.print(f"[bold red]Invalid --delimiter:[/] {exc}")
+            raise typer.Exit(code=2)
+
+    report = _build_report(
+        path, period, since, until, currency, rate, all_branches, diagnostics,
+        allow_empty=export is Export.json,
+    )
+    cfg, result, period_label = report.config, report.result, report.period_label
+    if csv_delimiter is not None:
+        cfg = replace(cfg, csv_delimiter=csv_delimiter)
+
     if export is Export.json:
         try:
             payload = format_json(result, period_label)
@@ -218,10 +257,8 @@ def analyze(
         typer.echo(payload)
         return
 
-    repo_label = str(Path(path).resolve())
-
     if export in (Export.terminal, Export.both):
-        render_terminal(result, cfg, repo_label, period_label, console)
+        render_terminal(result, cfg, report.repo_label, period_label, console)
 
     if export in (Export.excel, Export.both):
         out_path = export_excel(result, cfg, Path.cwd(), period_label)
@@ -233,4 +270,24 @@ def analyze(
 
     if export is Export.html:
         out_path = export_html(result, cfg, Path.cwd(), period_label)
-        console.print(f"[green]HTML report saved:[/] {out_path}")    
+        console.print(f"[green]HTML report saved:[/] {out_path}")
+
+
+@app.command()
+def tui(
+    path: Path = PATH_ARGUMENT,
+    period: Period = PERIOD_OPTION,
+    since: Optional[str] = SINCE_OPTION,
+    until: Optional[str] = UNTIL_OPTION,
+    currency: Optional[str] = CURRENCY_OPTION,
+    rate: Optional[float] = RATE_OPTION,
+    all_branches: bool = ALL_BRANCHES_OPTION,
+) -> None:
+    """Browse the analyzed period in an interactive terminal UI."""
+    report = _build_report(
+        path, period, since, until, currency, rate, all_branches, console
+    )
+    # Imported lazily so the other commands don't pay Textual's startup cost.
+    from .tui.app import ChronosApp
+
+    ChronosApp(report.result, report.config, report.repo_label, report.period_label).run()

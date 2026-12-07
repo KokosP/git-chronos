@@ -132,6 +132,7 @@ def status() -> None:
     table.add_row("Client", cfg.client_name)
     console.print(table)
 
+
 # Options shared by every command that analyzes a repository, so `analyze` and
 # `tui` cannot drift apart.
 PATH_ARGUMENT = typer.Argument(Path("."), help="Path to the Git repository to analyze.")

@@ -132,12 +132,16 @@ def test_tree_is_scrollable_and_focused(tmp_path):
         async with app.run_test(size=(80, 8)) as pilot:
             tree = app.query_one("#sessions", Tree)
             focused = app.focused is tree
+            can_scroll = tree.max_scroll_y > 0
             await pilot.press("end")
-            return focused, tree.cursor_node.label.plain
+            await pilot.pause()
+            return focused, can_scroll, tree.scroll_offset.y, tree.cursor_node.label.plain
 
-    focused, last = _run(scenario())
+    focused, can_scroll, scrolled_to, last = _run(scenario())
 
     assert focused
+    assert can_scroll
+    assert scrolled_to > 0
     assert last.startswith("d4e5f6a")
 
 
@@ -151,6 +155,17 @@ def test_first_day_is_highlighted_on_start(tmp_path):
     label = _run(scenario())
 
     assert label is not None and label.startswith("2026-11-13")
+
+
+def test_empty_result_shows_placeholder(tmp_path):
+    async def scenario():
+        empty = AnalysisResult(days=[], hourly_rate=50.0, currency="EUR", task_hours={})
+        app = ChronosApp(empty, _config(tmp_path), "example/repo", "Nov")
+        async with app.run_test():
+            tree = app.query_one("#sessions", Tree)
+            return [node.label.plain for node in tree.root.children]
+
+    assert _run(scenario()) == ["No commits in this period."]
 
 
 # --- exiting ------------------------------------------------------------------

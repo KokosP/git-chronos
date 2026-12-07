@@ -104,3 +104,14 @@ def test_analyze_delimiter_flag_overrides_config(tmp_path, monkeypatch):
     assert len(csv_files) == 1
     header = csv_files[0].read_text(encoding="utf-8-sig").splitlines()[0]
     assert header.startswith("date;sessions;hours;")
+
+
+def test_invalid_delimiter_is_rejected_before_creating_a_config(tmp_path, monkeypatch):
+    config_path = tmp_path / ".git-chronos.toml"
+    monkeypatch.setattr(config_module, "config_path", lambda: config_path)
+
+    result = CliRunner().invoke(app, ["analyze", str(tmp_path), "--delimiter", "|"])
+
+    assert result.exit_code == 2
+    assert "Invalid --delimiter" in result.output
+    assert not config_path.exists()

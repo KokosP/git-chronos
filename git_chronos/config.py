@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,26 @@ def parse_csv_delimiter(value: str) -> str:
             f"unsupported CSV delimiter {value!r}; use ',', ';', or '\\t' (tab)"
         )
     return delimiter
+
+
+MIN_SHA_PREFIX = 7
+_SHA_PATTERN = re.compile(rf"[0-9a-f]{{{MIN_SHA_PREFIX},40}}")
+
+
+def parse_exclude_shas(value: Any) -> tuple[str, ...]:
+    """Normalize ``[exclude] shas``: full or short (7+ chars) hex SHAs, lowercased."""
+    if not isinstance(value, list):
+        raise ValueError("must be a list of commit SHAs")
+    shas: list[str] = []
+    for item in value:
+        sha = item.strip().lower() if isinstance(item, str) else None
+        if sha is None or not _SHA_PATTERN.fullmatch(sha):
+            raise ValueError(
+                f"{item!r} is not a commit SHA "
+                f"({MIN_SHA_PREFIX}-40 hexadecimal characters)"
+            )
+        shas.append(sha)
+    return tuple(shas)
 
 
 CURRENCY_SYMBOLS = {
@@ -91,6 +112,7 @@ class Config:
     client_name: str
     path: Path
     csv_delimiter: str = ","
+    exclude_shas: tuple[str, ...] = ()
 
     @property
     def developer_email_label(self) -> str:
@@ -155,6 +177,14 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
         except ValueError as exc:
             raise ConfigError(f"{path}: reporting.csv_delimiter: {exc}") from exc
 
+        exclude = raw.get("exclude", {})
+        if not isinstance(exclude, dict):
+            raise ConfigError(f"{path}: [exclude] must be a table")
+        try:
+            exclude_shas = parse_exclude_shas(exclude.get("shas", []))
+        except ValueError as exc:
+            raise ConfigError(f"{path}: exclude.shas: {exc}") from exc
+
         cfg = Config(
             developer_name=str(raw["developer"]["name"]),
             developer_email=email,
@@ -166,6 +196,7 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
             client_name=str(raw["reporting"]["client_name"]),
             path=path,
             csv_delimiter=csv_delimiter,
+            exclude_shas=exclude_shas,
         )
     except (TypeError, ValueError) as exc:
         raise ConfigError(f"{path}: invalid value ({exc})") from exc

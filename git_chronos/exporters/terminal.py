@@ -75,6 +75,18 @@ def _tasks_table(result: AnalysisResult, symbol: str) -> Table:
     return table
 
 
+def _stats_panel(result: AnalysisResult) -> Panel:
+    streak = result.longest_streak
+    text = Text.assemble(
+        ("Longest streak: ", "bold"),
+        f"{streak} day{'' if streak == 1 else 's'}",
+        "   ",
+        ("Busiest weekday: ", "bold"),
+        result.busiest_weekday or "-",
+    )
+    return Panel.fit(text, title="Stats", border_style="dim")
+
+
 def render_terminal(
     result: AnalysisResult,
     config: Config,
@@ -93,6 +105,8 @@ def render_terminal(
     if result.days:
         parts.append(Text("Daily breakdown", style="bold underline"))
         parts.append(_days_table(result, symbol, full, empty))
+        parts.append("")
+        parts.append(_stats_panel(result))
         parts.append("")
 
     if result.task_hours and (

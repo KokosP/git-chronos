@@ -216,7 +216,14 @@ first_commit_buffer_mins = 30      # "Warm-up" time before the first commit of a
 company_name = "Freelance Inc."
 client_name = "Best Customer LLC"
 csv_delimiter = ","                # Optional: ",", ";", or "\t" (tab)
+
+[exclude]                          # Optional section
+shas = ["3f9c2a1", "b7e04d5"]      # Commits never billed: full or short (7+ chars) SHAs
 ```
+
+Excluded commits are left out of the report entirely, as if they had never
+been made: they don't open or extend a session and don't appear in any export.
+A short SHA excludes every commit whose SHA starts with it.
 
 Known symbols: `$`, `€`, `£`, `¥`, `₹`, `₽`, `₴`, `₸` and more — any other ISO
 code is used as-is (`SEK25.00`).
@@ -238,7 +245,7 @@ flowchart LR
 ```
 
 1. Commits are read via GitPython (HEAD, or every ref with `--all`) and filtered
-   by `developer.email`.
+   by `developer.email`; commits listed in `[exclude] shas` are dropped.
 2. Sorted chronologically, grouped by calendar day.
 3. Consecutive commits within `session_gap_hours` form one session; the gap
    between sessions is rest and is not billed.

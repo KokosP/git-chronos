@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Interactive read-only session browser: `git-chronos tui [PATH]` (Textual) (#26)
+- Exclude specific commits from billing via `[exclude] shas` (full or 7+ char short SHAs) (#27)
+- Stats panel in the terminal report: longest commit streak and busiest weekday (#22)
 - Configurable CSV delimiter via `[reporting] csv_delimiter` and `analyze --delimiter` (#20)
 - CSV report export via `--export csv` (UTF-8 BOM, opens cleanly in Excel) (#7)
 - HTML report export via `--export html`: self-contained file, works offline (#24)

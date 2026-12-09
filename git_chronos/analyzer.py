@@ -13,6 +13,7 @@ from .git_parser import Commit
 
 TASK_PATTERN = re.compile(r"^\s*([A-Za-z]+-\d+|[a-zA-Z][\w-]*)\s*:")
 DEFAULT_TASK = "General"
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
 @dataclass
@@ -59,6 +60,27 @@ class AnalysisResult:
     @property
     def total_amount(self) -> float:
         return self.total_hours * self.hourly_rate
+
+    @property
+    def longest_streak(self) -> int:
+        """Longest run of consecutive calendar days with at least one session."""
+        best = run = 0
+        prev: date | None = None
+        for day in sorted({d.day for d in self.days if d.sessions}):
+            run = run + 1 if prev is not None and day - prev == timedelta(days=1) else 1
+            best = max(best, run)
+            prev = day
+        return best
+
+    @property
+    def busiest_weekday(self) -> str | None:
+        """Weekday with the most commits; ties pick the earliest (Monday first)."""
+        counts = [0] * 7
+        for d in self.days:
+            counts[d.day.weekday()] += sum(len(s.commits) for s in d.sessions)
+        if not any(counts):
+            return None
+        return WEEKDAYS[counts.index(max(counts))]
 
 
 def _detect_task(group: list[Commit]) -> str:

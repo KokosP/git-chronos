@@ -364,6 +364,7 @@ def analyze(
         buffer_mins=cfg.first_commit_buffer_mins,
         hourly_rate=cfg.hourly_rate,
         currency=cfg.currency,
+        exclude_shas=cfg.exclude_shas,
     )
     if export is Export.json:
         try:

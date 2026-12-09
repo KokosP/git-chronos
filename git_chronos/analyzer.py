@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
@@ -96,6 +97,7 @@ def analyze_commits(
     buffer_mins: int,
     hourly_rate: float,
     currency: str,
+    exclude_shas: Sequence[str] = (),
 ) -> AnalysisResult:
     """Group commits into sessions and compute billable hours.
 
@@ -106,10 +108,15 @@ def analyze_commits(
     - ``buffer_mins`` is added before the first commit of every session,
       since code is written before it is committed;
     - a session is attributed to the first task pattern found in its
-      commit subjects (``TASK-123:``, ``feature:``, ...).
+      commit subjects (``TASK-123:``, ``feature:``, ...);
+    - commits whose SHA starts with any of ``exclude_shas`` are left out
+      entirely, as if they had never been made.
     """
+    prefixes = tuple(sha.lower() for sha in exclude_shas)
+    kept = [c for c in commits if not (prefixes and c.sha.lower().startswith(prefixes))]
+
     by_day: dict[date, list[Commit]] = defaultdict(list)
-    for commit in sorted(commits, key=lambda c: c.timestamp):
+    for commit in sorted(kept, key=lambda c: c.timestamp):
         by_day[commit.timestamp.date()].append(commit)
 
     gap = timedelta(hours=session_gap_hours)

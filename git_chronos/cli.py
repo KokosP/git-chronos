@@ -4,13 +4,17 @@
 from __future__ import annotations
 
 import enum
+import sys
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
 import typer
+from git import Repo
+from git.exc import GitError
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from . import __version__, config as config_module
@@ -133,6 +137,158 @@ def status() -> None:
     console.print(table)
 
 
+_LEVELS = {
+    "ok": "[bold green]OK  [/]",
+    "warn": "[bold yellow]WARN[/]",
+    "fail": "[bold red]FAIL[/]",
+}
+
+
+def _repo_author_emails(repo: Repo, limit: int = 5000) -> set[str]:
+    """Distinct author emails (lower-cased) of the latest commits across all refs."""
+    if not repo.head.is_valid():
+        return set()
+    emails = {
+        (commit.author.email or "").strip().lower()
+        for commit in repo.iter_commits(all=True, max_count=limit)
+    }
+    emails.discard("")
+    return emails
+
+
+@app.command()
+def doctor(
+    path: Optional[Path] = typer.Argument(
+        None,
+        help="Git repository to check (default: the current directory, if it is one).",
+    ),
+) -> None:
+    """Check the environment and report what is OK and what needs attention.
+
+    Read-only: nothing is created, changed or deleted.
+    """
+    failures = 0
+    warnings = 0
+
+    def report(level: str, message: str, hint: str | None = None) -> None:
+        nonlocal failures, warnings
+        if level == "fail":
+            failures += 1
+        elif level == "warn":
+            warnings += 1
+        console.print(f"{_LEVELS[level]} {escape(message)}")
+        if hint:
+            console.print(f"     [dim]hint: {escape(hint)}[/]")
+
+    # 1. Python version
+    py = sys.version_info
+    py_label = f"Python {py.major}.{py.minor}.{py.micro} (3.10+ required)"
+    if py >= (3, 10):
+        report("ok", py_label)
+    else:
+        report("fail", py_label, "Install Python 3.10 or newer, then reinstall git-chronos.")
+
+    # 2. Package version
+    report("ok", f"git-chronos {__version__}")
+
+    # 3. Config file. load_config() would CREATE a missing file, so check first:
+    #    doctor must never write anything.
+    cfg = None
+    cfg_file = config_module.config_path()
+    if not cfg_file.exists():
+        report(
+            "fail",
+            f"Config file not found: {cfg_file}",
+            "Run `git-chronos init` to create it.",
+        )
+    else:
+        try:
+            cfg, _ = config_module.load_config(cfg_file)
+        except ConfigError as exc:
+            report(
+                "fail",
+                f"Config file is invalid: {exc}",
+                f"Fix the file by hand, or run `git-chronos init --force` "
+                f"to overwrite {cfg_file.name} with the defaults.",
+            )
+        else:
+            report("ok", f"Config file parses: {cfg_file}")
+            for key, value in (
+                ("developer.name", cfg.developer_name),
+                ("developer.email", cfg.developer_email_label),
+                ("finance.currency", cfg.currency),
+                ("finance.hourly_rate", f"{cfg.hourly_rate:g}"),
+                ("algorithm.session_gap_hours", f"{cfg.session_gap_hours:g}"),
+                ("algorithm.first_commit_buffer_mins", cfg.first_commit_buffer_mins),
+                ("reporting.company_name", cfg.company_name),
+                ("reporting.client_name", cfg.client_name),
+                ("reporting.csv_delimiter", repr(cfg.csv_delimiter)),
+            ):
+                console.print(f"       [dim]{key}[/] = {escape(str(value))}")
+
+    # 4. Repository. An explicit PATH must be a repository; the implicit
+    #    current directory only produces a warning.
+    explicit = path is not None
+    repo_path = path if explicit else Path(".")
+    shown_path = repo_path.resolve()
+    repo: Repo | None = None
+    try:
+        repo = Repo(repo_path)
+    except (GitError, OSError):
+        if explicit:
+            report(
+                "fail",
+                f"Not a git repository: {shown_path}",
+                "Pass the root folder of a repository, "
+                "e.g. `git-chronos doctor ~/work/my-project`.",
+            )
+        else:
+            report(
+                "warn",
+                f"Current directory is not a git repository: {shown_path}",
+                "Run doctor inside a repository, or pass one: `git-chronos doctor PATH`.",
+            )
+    else:
+        report("ok", f"Git repository: {shown_path}")
+
+    # 5. Configured author email vs. emails present in the log
+    if repo is not None and cfg is not None:
+        try:
+            present = _repo_author_emails(repo)
+        except (GitError, ValueError) as exc:
+            report("warn", f"Could not read the commit log: {exc}")
+        else:
+            configured = (
+                {cfg.developer_email.lower()}
+                if isinstance(cfg.developer_email, str)
+                else {e.lower() for e in cfg.developer_email}
+            )
+            matched = configured & present
+            if matched:
+                report("ok", f"Author email found in the log: {', '.join(sorted(matched))}")
+            elif not present:
+                report("warn", "The repository has no commits yet.")
+            else:
+                shown = ", ".join(sorted(present)[:5]) + (" ..." if len(present) > 5 else "")
+                report(
+                    "warn",
+                    f"None of your configured email(s) ({cfg.developer_email_label}) "
+                    "appear in the log.",
+                    f"Emails in the log: {shown}. Set developer.email to the one you "
+                    "commit with (`git config user.email`).",
+                )
+
+    console.print()
+    if failures:
+        extra = f", {warnings} warning(s)" if warnings else ""
+        console.print(f"[bold red]{failures} problem(s) found{extra}.[/]")
+        raise typer.Exit(code=1)
+    if warnings:
+        console.print(f"[yellow]No problems, {warnings} warning(s).[/]")
+    else:
+        console.print("[bold green]All checks passed.[/]")
+
+
 @app.command()
 def analyze(
     path: Path = typer.Argument(
@@ -233,4 +389,4 @@ def analyze(
 
     if export is Export.html:
         out_path = export_html(result, cfg, Path.cwd(), period_label)
-        console.print(f"[green]HTML report saved:[/] {out_path}")    
+        console.print(f"[green]HTML report saved:[/] {out_path}")

@@ -391,6 +391,12 @@ def analyze(
         "--delimiter",
         help="CSV field delimiter: ',', ';', or tab. Overrides [reporting] csv_delimiter.",
     ),
+    verbose: bool = typer.Option(
+        False,
+        "--verbose",
+        "-v",
+        help="List every counted commit (date-time, short SHA, subject).",
+    ),
 ) -> None:
     """Analyze a repository and report billable time."""
     diagnostics = Console(stderr=True) if export is Export.json else console
@@ -420,14 +426,14 @@ def analyze(
         return
 
     if export in (Export.terminal, Export.both):
-        render_terminal(result, cfg, report.repo_label, period_label, console)
+        render_terminal(result, cfg, report.repo_label, period_label, console, verbose=verbose)
 
     if export in (Export.excel, Export.both):
         out_path = export_excel(result, cfg, Path.cwd(), period_label)
         console.print(f"[green]Excel invoice saved:[/] {out_path}")
 
     if export is Export.csv:
-        out_path = export_csv(result, cfg, Path.cwd(), period_label)
+        out_path = export_csv(result, cfg, Path.cwd(), period_label, verbose=verbose)
         console.print(f"[green]CSV report saved:[/] {out_path}")
 
     if export is Export.html:

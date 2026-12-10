@@ -22,10 +22,11 @@ class Session:
     end: datetime
     commits: list[Commit]
     task: str
+    min_minutes: float = 0.0
 
     @property
     def minutes(self) -> float:
-        return max((self.end - self.start).total_seconds() / 60, 0.0)
+        return max((self.end - self.start).total_seconds() / 60, self.min_minutes, 0.0)
 
 
 @dataclass
@@ -98,6 +99,7 @@ def analyze_commits(
     hourly_rate: float,
     currency: str,
     exclude_shas: Sequence[str] = (),
+    min_session_mins: int = 0,
 ) -> AnalysisResult:
     """Group commits into sessions and compute billable hours.
 
@@ -107,6 +109,8 @@ def analyze_commits(
       closes the current session (the gap itself is unpaid rest);
     - ``buffer_mins`` is added before the first commit of every session,
       since code is written before it is committed;
+    - a session shorter than ``min_session_mins`` bills that minimum, so a
+      quick fix is not free (0 disables the floor);
     - a session is attributed to the first task pattern found in its
       commit subjects (``TASK-123:``, ``feature:``, ...);
     - commits whose SHA starts with any of ``exclude_shas`` are left out
@@ -139,6 +143,7 @@ def analyze_commits(
                 end=group[-1].timestamp,
                 commits=group,
                 task=_detect_task(group),
+                min_minutes=min_session_mins,
             )
             report.sessions.append(session)
             task_hours[session.task] += session.minutes / 60

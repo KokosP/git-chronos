@@ -135,6 +135,10 @@ def status() -> None:
     )
     table.add_row("Session gap", f"{cfg.session_gap_hours:g} h")
     table.add_row("Start buffer", f"{cfg.first_commit_buffer_mins} min")
+    table.add_row(
+        "Min session",
+        f"{cfg.min_session_mins} min" if cfg.min_session_mins else "off",
+    )
     table.add_row("Company", cfg.company_name)
     table.add_row("Client", cfg.client_name)
     console.print(table)
@@ -229,6 +233,7 @@ def _build_report(
         hourly_rate=cfg.hourly_rate,
         currency=cfg.currency,
         exclude_shas=cfg.exclude_shas,
+        min_session_mins=cfg.min_session_mins,
     )
     return _Report(cfg, result, period_label, str(Path(path).resolve()))
 
@@ -316,6 +321,7 @@ def doctor(
                 ("finance.hourly_rate", f"{cfg.hourly_rate:g}"),
                 ("algorithm.session_gap_hours", f"{cfg.session_gap_hours:g}"),
                 ("algorithm.first_commit_buffer_mins", cfg.first_commit_buffer_mins),
+                ("algorithm.min_session_mins", cfg.min_session_mins),
                 ("reporting.company_name", cfg.company_name),
                 ("reporting.client_name", cfg.client_name),
                 ("reporting.csv_delimiter", repr(cfg.csv_delimiter)),

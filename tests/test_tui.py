@@ -3,6 +3,7 @@
 """TUI skeleton: read-only session browser driven headlessly via Textual's pilot."""
 
 import asyncio
+import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -248,5 +249,8 @@ def test_tui_shares_analyze_options():
     result = CliRunner().invoke(cli_app, ["tui", "--help"])
 
     assert result.exit_code == 0
+    # typer/click versions differ in how they wrap styled text: the two dashes of a
+    # long option may be separate ANSI spans, so assert on the plain text.
+    output = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
     for option in ("--period", "--since", "--until", "--all", "--rate", "--currency"):
-        assert option in result.output
+        assert option in output

@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import enum
+import os
+import platform
+import subprocess
 import sys
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
@@ -53,6 +56,20 @@ class Export(str, enum.Enum):
 
 
 _FILE_EXPORTS = (Export.excel, Export.csv, Export.both)
+
+
+def _open_file(path: Path, output: Console) -> None:
+    """Open a file with the OS default handler, warn on failure."""
+    try:
+        system = platform.system()
+        if system == "Windows":
+            os.startfile(str(path))
+        elif system == "Darwin":
+            subprocess.run(["open", str(path)], check=True, capture_output=True)
+        else:
+            subprocess.run(["xdg-open", str(path)], check=True, capture_output=True)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        output.print(f"[yellow]Could not open {path}:[/] {exc}")
 
 
 def _load_or_fail(output: Console) -> tuple[Config, bool]:
@@ -408,6 +425,11 @@ def analyze(
         "-o",
         help="Output file or directory for Excel and CSV exports.",
     ),
+    open_file: bool = typer.Option(
+        False,
+        "--open",
+        help="Open the exported file with the OS default handler.",
+    ),
     since: Optional[str] = SINCE_OPTION,
     until: Optional[str] = UNTIL_OPTION,
     currency: Optional[str] = CURRENCY_OPTION,
@@ -477,14 +499,20 @@ def analyze(
     if export in (Export.excel, Export.both):
         saved_path = export_excel(result, cfg, out_dir, period_label, out_path)
         console.print(f"[green]Excel invoice saved:[/] {saved_path}")
+        if open_file:
+            _open_file(saved_path, console)
 
     if export is Export.csv:
         saved_path = export_csv(result, cfg, out_dir, period_label, out_path, verbose=verbose)
         console.print(f"[green]CSV report saved:[/] {saved_path}")
+        if open_file:
+            _open_file(saved_path, console)
 
     if export is Export.html:
         out_path = export_html(result, cfg, Path.cwd(), period_label)
         console.print(f"[green]HTML report saved:[/] {out_path}")
+        if open_file:
+            _open_file(out_path, console)
 
 
 @app.command()

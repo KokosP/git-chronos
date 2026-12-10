@@ -46,6 +46,15 @@ def export_csv(
                 f"{hours * result.hourly_rate:.2f}",
                 ", ".join(day.tasks),
             ])
+        total_sessions = sum(len(d.sessions) for d in result.days)
+        writer.writerow([
+            "TOTAL",
+            total_sessions,
+            f"{result.total_hours:.2f}",
+            "",
+            f"{result.total_amount:.2f}",
+            "",
+        ])
         if verbose:
             writer.writerow([])
             writer.writerow(COMMIT_HEADERS)

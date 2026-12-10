@@ -61,7 +61,8 @@ def test_csv_exporter_writes_headers_and_one_row_per_day(tmp_path):
     assert rows[1][:5] == ["2026-11-13", "2", "3.00", "50.00", "150.00"]
     assert rows[1][5] == "alpha, beta"
     assert rows[2][:5] == ["2026-11-14", "1", "1.50", "50.00", "75.00"]
-    assert len(rows) == 3
+    assert rows[3][:5] == ["TOTAL", "3", "4.50", "", "225.00"]
+    assert len(rows) == 4
 
 
 def test_csv_exporter_uses_semicolon_delimiter(tmp_path):
@@ -169,7 +170,8 @@ def test_csv_exporter_verbose_appends_commit_section(tmp_path):
         rows = list(csv.reader(handle))
 
     assert rows[0] == CSV_HEADERS
-    assert rows[2] == []
-    assert rows[3] == COMMIT_HEADERS
-    assert rows[4] == ["2026-11-13 09:30", "abcdef1", "alpha: initial work"]
-    assert rows[5] == ["2026-11-13 10:45", "1234567", "alpha: follow up"]
+    assert rows[2][:5] == ["TOTAL", "1", "1.75", "", "87.50"]
+    assert rows[3] == []
+    assert rows[4] == COMMIT_HEADERS
+    assert rows[5] == ["2026-11-13 09:30", "abcdef1", "alpha: initial work"]
+    assert rows[6] == ["2026-11-13 10:45", "1234567", "alpha: follow up"]

@@ -158,3 +158,29 @@ def test_existing_cli_exports(cli_repo, mode, terminal, extension, run_cli):
     assert ("GIT-CHRONOS" in result.out) is terminal
     files = list(Path.cwd().glob("*.csv")) + list(Path.cwd().glob("*.xlsx"))
     assert [path.suffix for path in files] == ([f".{extension}"] if extension else [])
+
+
+def test_csv_output_uses_exact_file_path(cli_repo, run_cli, tmp_path):
+    output = tmp_path / "reports" / "report.csv"
+
+    exit_code, result = run_cli(
+        "analyze", ".", "--export", "csv", "--output", str(output)
+    )
+
+    assert exit_code == 0, result
+    assert output.is_file()
+    assert list(output.parent.iterdir()) == [output]
+
+
+@pytest.mark.parametrize("mode", ["excel", "both"])
+def test_excel_output_directory_keeps_generated_filename(
+    cli_repo, mode, run_cli, tmp_path
+):
+    output_dir = tmp_path / "invoices"
+
+    exit_code, result = run_cli(
+        "analyze", ".", "--export", mode, "-o", str(output_dir)
+    )
+
+    assert exit_code == 0, result
+    assert len(list(output_dir.glob("git-chronos-invoice-*.xlsx"))) == 1

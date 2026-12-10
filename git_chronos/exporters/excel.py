@@ -34,6 +34,7 @@ def export_excel(
     config: Config,
     out_dir: Path,
     period_label: str,
+    out_path: Path | None = None,
 ) -> Path:
     """Write the report to an .xlsx file and return its path."""
     wb = Workbook()
@@ -99,7 +100,8 @@ def export_excel(
         ws.column_dimensions[get_column_letter(col)].width = width
     ws.freeze_panes = f"A{first_data_row}"
 
-    filename = f"git-chronos-invoice-{datetime.now().strftime('%Y%m%d-%H%M%S')}.xlsx"
-    out_path = Path(out_dir) / filename
+    if out_path is None:
+        filename = f"git-chronos-invoice-{datetime.now().strftime('%Y%m%d-%H%M%S')}.xlsx"
+        out_path = Path(out_dir) / filename
     wb.save(out_path)
     return out_path

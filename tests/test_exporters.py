@@ -16,6 +16,7 @@ from git_chronos.config import Config
 from git_chronos.exporters.csv import COMMIT_HEADERS, HEADERS as CSV_HEADERS
 from git_chronos.exporters.csv import export_csv
 from git_chronos.exporters.excel import export_excel
+from git_chronos.exporters.markdown import export_markdown
 from git_chronos.exporters.terminal import render_terminal
 from git_chronos.git_parser import Commit
 
@@ -175,3 +176,31 @@ def test_csv_exporter_verbose_appends_commit_section(tmp_path):
     assert rows[4] == COMMIT_HEADERS
     assert rows[5] == ["2026-11-13 09:30", "abcdef1", "alpha: initial work"]
     assert rows[6] == ["2026-11-13 10:45", "1234567", "alpha: follow up"]
+
+
+def test_markdown_exporter_renders_table_and_totals(tmp_path):
+    path = export_markdown(_result(), _config(tmp_path), tmp_path, "13-14 Nov")
+
+    content = path.read_text(encoding="utf-8")
+
+    # Header section
+    assert "# Ada Ltd" in content
+    assert "**TIME REPORT / INVOICE**" in content
+    assert "**Developer:** Ada <ada@example.com>" in content
+    assert "**Client:** Customer LLC" in content
+    assert "**Period:** 13-14 Nov" in content
+    assert "**Rate:** €50.00/h" in content
+
+    # Table header
+    assert "| Date | Sessions | Hours | Rate | Amount | Tasks |" in content
+    assert "|------|----------|-------|------|--------|-------|" in content
+
+    # Data rows
+    assert "| 2026-11-13 | 2 | 3.00 | €50.00 | €150.00 | alpha, beta |" in content
+    assert "| 2026-11-14 | 1 | 1.50 | €50.00 | €75.00 | alpha |" in content
+
+    # Total row
+    assert "| **TOTAL** | | **4.50** | | **€225.00** | |" in content
+
+    # File extension
+    assert path.suffix == ".md"

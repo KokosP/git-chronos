@@ -130,7 +130,7 @@ email = ["work@example.com", "personal@example.com"]
 | Flag | Description |
 |---|---|
 | `--period`, `-p` | `week`, `month` (default), or `custom` |
-| `--export`, `-e` | `terminal` (default), `excel`, `csv`, `json`, `html`, or `both` (terminal + excel) |
+| `--export`, `-e` | `terminal` (default), `excel`, `csv`, `json`, `html`, `md`, or `both` (terminal + excel) |
 | `--since` / `--until` | Date bounds `YYYY-MM-DD` (required for `--period custom`) |
 | `--currency`, `-c` | Override currency for this run (`USD`, `EUR`, `GBP`, …) |
 | `--rate`, `-r` | Override the hourly rate for this run |
@@ -147,6 +147,8 @@ git-chronos analyze . --export csv --delimiter ";"
 git-chronos analyze . --export csv -o report.csv
 git-chronos analyze . --export excel -o ~/invoices/
 git-chronos analyze . --export html
+git-chronos analyze . --export md
+git-chronos analyze . --export md -o report.md
 ```
 
 `tui` takes the same `--period`, `--since`/`--until`, `--currency`, `--rate` and
@@ -204,6 +206,41 @@ date,sessions,hours,rate,amount,tasks
   Tab is also accepted (`--delimiter '\t'` or `csv_delimiter = "\t"`).
 - A CSV has no formatting: Excel may show `########` for dates until the column
   is auto-fitted. Use `--export excel` for a styled invoice.
+
+## Markdown report
+
+`--export md` writes a self-contained `.md` file to your working directory (or
+to a custom path with `-o`):
+
+```bash
+git-chronos analyze . --export md
+git-chronos analyze . --export md -o report.md
+```
+
+The file contains a small header (company, developer, client, period, rate) and
+a markdown table with one row per day:
+
+```markdown
+# Freelance Inc.
+
+**TIME REPORT / INVOICE**
+
+- **Developer:** Ivan Ivanov <ivan@developer.dev>
+- **Client:** Best Customer LLC
+- **Period:** Last 30 days
+- **Generated:** 2026-11-15 14:30
+- **Rate:** $25.00/h
+
+| Date | Sessions | Hours | Rate | Amount | Tasks |
+|------|----------|-------|------|--------|-------|
+| 2026-10-21 | 2 | 4.08 | $25.00 | $102.00 | General |
+| 2026-10-23 | 2 | 1.62 | $25.00 | $40.50 | General |
+| **TOTAL** | | **5.70** | | **$142.50** | |
+```
+
+Perfect for pasting into docs, wikis, PR comments, or Notion.
+
+---
 
 ## JSON report
 

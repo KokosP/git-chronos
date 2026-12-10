@@ -20,6 +20,7 @@ def export_csv(
     config: Config,
     out_dir: Path,
     period_label: str,
+    out_path: Path | None = None,
     verbose: bool = False,
 ) -> Path:
     """Write one row per day to a .csv file and return its path.
@@ -27,8 +28,9 @@ def export_csv(
     When ``verbose`` is true, appends a blank row followed by a ``COMMIT_HEADERS``
     section listing each counted commit (timestamp, short SHA, subject).
     """
-    filename = f"git-chronos-report-{datetime.now().strftime('%Y%m%d-%H%M%S')}.csv"
-    out_path = Path(out_dir) / filename
+    if out_path is None:
+        filename = f"git-chronos-report-{datetime.now().strftime('%Y%m%d-%H%M%S')}.csv"
+        out_path = Path(out_dir) / filename
 
     # utf-8-sig adds a BOM so Excel detects UTF-8; newline="" is required by csv
     with open(out_path, "w", newline="", encoding="utf-8-sig") as f:

@@ -52,6 +52,9 @@ class Export(str, enum.Enum):
     both = "both"
 
 
+_FILE_EXPORTS = (Export.excel, Export.csv, Export.both)
+
+
 def _load_or_fail(output: Console) -> tuple[Config, bool]:
     try:
         return config_module.load_config()
@@ -393,6 +396,12 @@ def analyze(
     export: Export = typer.Option(
         Export.terminal, "--export", "-e", help="Output format."
     ),
+    output: Optional[Path] = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help="Output file or directory for Excel and CSV exports.",
+    ),
     since: Optional[str] = SINCE_OPTION,
     until: Optional[str] = UNTIL_OPTION,
     currency: Optional[str] = CURRENCY_OPTION,
@@ -411,6 +420,13 @@ def analyze(
     ),
 ) -> None:
     """Analyze a repository and report billable time."""
+    if output is not None and export not in _FILE_EXPORTS:
+        console.print(
+            "[bold red]Invalid --output:[/] supported only with "
+            "--export excel, csv, or both"
+        )
+        raise typer.Exit(code=2)
+
     diagnostics = Console(stderr=True) if export is Export.json else console
     csv_delimiter = None
     if delimiter is not None:
@@ -440,13 +456,25 @@ def analyze(
     if export in (Export.terminal, Export.both):
         render_terminal(result, cfg, report.repo_label, period_label, console, verbose=verbose)
 
+    out_dir = Path.cwd()
+    out_path = None
+    if output is not None:
+        destination = output.expanduser()
+        if destination.is_dir() or (not destination.exists() and not destination.suffix):
+            destination.mkdir(parents=True, exist_ok=True)
+            out_dir = destination
+        else:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            out_dir = destination.parent
+            out_path = destination
+
     if export in (Export.excel, Export.both):
-        out_path = export_excel(result, cfg, Path.cwd(), period_label)
-        console.print(f"[green]Excel invoice saved:[/] {out_path}")
+        saved_path = export_excel(result, cfg, out_dir, period_label, out_path)
+        console.print(f"[green]Excel invoice saved:[/] {saved_path}")
 
     if export is Export.csv:
-        out_path = export_csv(result, cfg, Path.cwd(), period_label, verbose=verbose)
-        console.print(f"[green]CSV report saved:[/] {out_path}")
+        saved_path = export_csv(result, cfg, out_dir, period_label, out_path, verbose=verbose)
+        console.print(f"[green]CSV report saved:[/] {saved_path}")
 
     if export is Export.html:
         out_path = export_html(result, cfg, Path.cwd(), period_label)

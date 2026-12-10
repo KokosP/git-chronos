@@ -5,10 +5,33 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from configparser import NoOptionError, NoSectionError
 from datetime import date, datetime
 from pathlib import Path
 
 from git import GitCommandError, InvalidGitRepositoryError, NoSuchPathError, Repo
+
+
+def detect_git_email(repo_path: str | Path) -> str | None:
+    """Read ``user.email`` from git config (repository first, then global)."""
+    try:
+        repo = Repo(str(Path(repo_path).resolve()))
+    except (InvalidGitRepositoryError, NoSuchPathError):
+        return None
+    try:
+        with repo.config_reader("repository") as reader:
+            value = str(reader.get_value("user", "email", default="")).strip()
+            if value:
+                return value
+    except (NoSectionError, NoOptionError, OSError, ValueError):
+        pass
+    try:
+        value = str(repo.git.config("--global", "--get", "user.email")).strip()
+        if value:
+            return value
+    except GitCommandError:
+        pass
+    return None
 
 
 class RepositoryError(Exception):

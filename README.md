@@ -27,7 +27,7 @@ reconstructs billable sessions automatically:
 - **Zero manual tracking** — hours are derived from real commits, not timers.
 - **Session-aware** — gaps longer than a threshold count as unpaid breaks; a warm-up buffer is added before each session's first commit.
 - **Task attribution** — `TASK-123:` or `feature:` prefixes map sessions to tasks.
-- **Four report styles** — a Rich terminal dashboard, a corporate Excel invoice with real `=SUM()` formulas, a plain CSV for spreadsheets and scripts, and a self-contained HTML invoice you can email or archive.
+- **Five report styles** — a Rich terminal dashboard, a corporate Excel invoice with real `=SUM()` formulas, a plain CSV for spreadsheets and scripts, a self-contained HTML invoice you can email or archive, and a Markdown summary for docs and wikis.
 - **Private by design** — 100% offline; nothing leaves your machine.
 
 ---
@@ -130,7 +130,7 @@ email = ["work@example.com", "personal@example.com"]
 | Flag | Description |
 |---|---|
 | `--period`, `-p` | `week`, `month` (default), or `custom` |
-| `--export`, `-e` | `terminal` (default), `excel`, `csv`, `json`, `html`, or `both` (terminal + excel) |
+| `--export`, `-e` | `terminal` (default), `excel`, `csv`, `json`, `html`, `markdown` (`md`), or `both` (terminal + excel) |
 | `--since` / `--until` | Date bounds `YYYY-MM-DD` (required for `--period custom`) |
 | `--currency`, `-c` | Override currency for this run (`USD`, `EUR`, `GBP`, …) |
 | `--rate`, `-r` | Override the hourly rate for this run |
@@ -147,6 +147,7 @@ git-chronos analyze . --export csv --delimiter ";"
 git-chronos analyze . --export csv -o report.csv
 git-chronos analyze . --export excel -o ~/invoices/
 git-chronos analyze . --export html
+git-chronos analyze . --export markdown
 ```
 
 `tui` takes the same `--period`, `--since`/`--until`, `--currency`, `--rate` and
@@ -204,6 +205,30 @@ date,sessions,hours,rate,amount,tasks
   Tab is also accepted (`--delimiter '\t'` or `csv_delimiter = "\t"`).
 - A CSV has no formatting: Excel may show `########` for dates until the column
   is auto-fitted. Use `--export excel` for a styled invoice.
+
+## Markdown report
+
+`--export markdown` (or `--export md`) writes a GitHub-flavored
+`.md` (`git-chronos-report-YYYYMMDD-HHMMSS.md`) to your working directory.
+It opens with a short header — repository, period, rate, total — followed by
+one table row per day:
+
+```markdown
+# Git-Chronos Time Report
+
+- **Repository:** /work/client-app
+- **Period:** Last 30 days
+- **Rate:** $25.00/h
+- **Total:** 5.70 h × $25.00/h = $142.50
+
+| Date | Sessions | Hours | Rate | Amount | Tasks |
+|------|----------|-------|------|--------|-------|
+| 2026-10-21 | 2 | 4.08 | 25.00 | 102.00 | General |
+| 2026-10-23 | 2 | 1.62 | 25.00 | 40.50 | General |
+```
+
+Days use the same rounding as the CSV report; the header total uses the
+unrounded period hours.
 
 ## JSON report
 
@@ -319,6 +344,7 @@ git-chronos/
 │       ├── csv.py             # Plain .csv report (stdlib csv)
 │       ├── excel.py           # Styled .xlsx invoice (openpyxl)
 │       ├── html.py            # Self-contained .html invoice (stdlib)
+│       ├── markdown.py        # Markdown report for docs and wikis
 │       └── terminal.py        # Rich dashboard
 ├── docs/                      # Demo assets for this README
 ├── pyproject.toml

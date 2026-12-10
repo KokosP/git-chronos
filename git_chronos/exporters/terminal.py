@@ -87,12 +87,29 @@ def _stats_panel(result: AnalysisResult) -> Panel:
     return Panel.fit(text, title="Stats", border_style="dim")
 
 
+def _commits_table(result: AnalysisResult) -> Table:
+    table = Table(box=None, pad_edge=False, show_edge=False)
+    table.add_column("Date-Time", style="dim")
+    table.add_column("SHA", style="cyan")
+    table.add_column("Subject")
+    for day in result.days:
+        for session in day.sessions:
+            for commit in session.commits:
+                table.add_row(
+                    commit.timestamp.strftime("%Y-%m-%d %H:%M"),
+                    commit.sha[:7],
+                    commit.subject,
+                )
+    return table
+
+
 def render_terminal(
     result: AnalysisResult,
     config: Config,
     repo_label: str,
     period_label: str,
     console: Console | None = None,
+    verbose: bool = False,
 ) -> None:
     console = console or Console()
     symbol = safe_symbol(console, config.currency_symbol, config.currency)
@@ -114,6 +131,11 @@ def render_terminal(
     ):
         parts.append(Text("Per-task breakdown", style="bold underline"))
         parts.append(_tasks_table(result, symbol))
+        parts.append("")
+
+    if verbose:
+        parts.append(Text("Commits counted", style="bold underline"))
+        parts.append(_commits_table(result))
         parts.append("")
 
     total = Text(

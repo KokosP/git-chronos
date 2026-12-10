@@ -160,6 +160,19 @@ def test_existing_cli_exports(cli_repo, mode, terminal, extension, run_cli):
     assert [path.suffix for path in files] == ([f".{extension}"] if extension else [])
 
 
+@pytest.mark.parametrize("mode", ["markdown", "md"])
+def test_cli_markdown_export(cli_repo, mode, run_cli):
+    exit_code, result = run_cli("analyze", ".", "--export", mode)
+    assert exit_code == 0, result
+    assert "Markdown report saved" in result.out
+
+    files = list(Path.cwd().glob("git-chronos-report-*.md"))
+    assert len(files) == 1
+    content = files[0].read_text(encoding="utf-8")
+    assert content.startswith("# Git-Chronos Time Report")
+    assert "| Date | Sessions | Hours | Rate | Amount | Tasks |" in content
+    assert "| DEMO-2 |" in content
+
 def test_csv_output_uses_exact_file_path(cli_repo, run_cli, tmp_path):
     output = tmp_path / "reports" / "report.csv"
 

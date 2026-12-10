@@ -24,6 +24,7 @@ from .exporters.csv import export_csv
 from .exporters.html import export_html
 from .exporters.excel import export_excel
 from .exporters.json import format_json
+from .exporters.markdown import export_markdown
 from .exporters.terminal import render_terminal, safe_symbol
 from .git_parser import RepositoryError, detect_git_email, get_commits
 
@@ -49,6 +50,8 @@ class Export(str, enum.Enum):
     csv = "csv"
     json = "json"
     html = "html"
+    markdown = "markdown"
+    md = "md"
     both = "both"
 
 
@@ -479,6 +482,12 @@ def analyze(
     if export is Export.html:
         out_path = export_html(result, cfg, Path.cwd(), period_label)
         console.print(f"[green]HTML report saved:[/] {out_path}")
+
+    if export in (Export.markdown, Export.md):
+        out_path = export_markdown(
+            result, cfg, out_dir, period_label, report.repo_label
+        )
+        console.print(f"[green]Markdown report saved:[/] {out_path}")
 
 
 @app.command()

@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Configurable CSV delimiter via `[reporting] csv_delimiter` and `analyze --delimiter` (#20)
 - CSV report export via `--export csv` (UTF-8 BOM, opens cleanly in Excel) (#7)
 - HTML report export via `--export html`: self-contained file, works offline (#24)
+- Markdown report export via `--export markdown` (or `--export md`) (#45)
 - Support for multiple git author emails in `developer.email` (#8)
 - Unit tests for the analyzer and the exporters (#6, #15)
 

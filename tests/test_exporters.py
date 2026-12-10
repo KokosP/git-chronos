@@ -16,6 +16,8 @@ from git_chronos.config import Config
 from git_chronos.exporters.csv import COMMIT_HEADERS, HEADERS as CSV_HEADERS
 from git_chronos.exporters.csv import export_csv
 from git_chronos.exporters.excel import export_excel
+from git_chronos.exporters.markdown import HEADERS as MARKDOWN_HEADERS
+from git_chronos.exporters.markdown import export_markdown
 from git_chronos.exporters.terminal import render_terminal
 from git_chronos.git_parser import Commit
 
@@ -91,6 +93,42 @@ def test_csv_exporter_uses_tab_delimiter(tmp_path):
 
     assert rows[0] == CSV_HEADERS
     assert rows[1][:5] == ["2026-11-13", "2", "3.00", "50.00", "150.00"]
+
+
+def test_markdown_exporter_writes_header_and_table(tmp_path):
+    path = export_markdown(
+        _result(), _config(tmp_path), tmp_path, "13-14 Nov", "example/repo"
+    )
+
+    assert path.parent == tmp_path
+    assert path.suffix == ".md"
+    assert path.name.startswith("git-chronos-report-")
+
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "# Git-Chronos Time Report"
+    assert "- **Repository:** example/repo" in lines
+    assert "- **Period:** 13-14 Nov" in lines
+    assert "- **Rate:** €50.00/h" in lines
+    assert "- **Total:** 4.50 h × €50.00/h = €225.00" in lines
+    assert "| " + " | ".join(MARKDOWN_HEADERS) + " |" in lines
+    assert "| 2026-11-13 | 2 | 3.00 | 50.00 | 150.00 | alpha, beta |" in lines
+    assert "| 2026-11-14 | 1 | 1.50 | 50.00 | 75.00 | alpha |" in lines
+    assert len(lines) == 11
+
+
+def test_markdown_exporter_handles_no_sessions(tmp_path):
+    result = AnalysisResult(
+        days=[], hourly_rate=50.0, currency="EUR", task_hours={}
+    )
+    path = export_markdown(
+        result, _config(tmp_path), tmp_path, "13-14 Nov", "example/repo"
+    )
+
+    text = path.read_text(encoding="utf-8")
+    assert "| " + " | ".join(MARKDOWN_HEADERS) + " |" in text
+    assert "_No sessions in this period._" in text
+    assert "- **Total:** 0.00 h × €50.00/h = €0.00" in text
+    assert "\n| 2026-" not in text
 
 
 def test_excel_exporter_writes_data_and_sum_formulas(tmp_path):

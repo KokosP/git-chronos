@@ -255,6 +255,7 @@ hourly_rate = 25.0                 # Hourly rate (price per 1 hour)
 [algorithm]
 session_gap_hours = 2.0            # Max. break between commits (in hours)
 first_commit_buffer_mins = 30      # "Warm-up" time before the first commit of a session
+min_session_mins = 0               # Optional: bill every session at least N minutes (0 = off)
 
 [reporting]
 company_name = "Freelance Inc."
@@ -295,7 +296,9 @@ flowchart LR
    between sessions is rest and is not billed.
 4. `first_commit_buffer_mins` is added before each session's first commit —
    code exists before it is committed.
-5. A session inherits the task from the first commit message matching
+5. With `min_session_mins` above 0, a shorter session bills that minimum, so a
+   two-minute fix on a freelance contract is not free.
+6. A session inherits the task from the first commit message matching
    `PREFIX-123:` or `word:`; otherwise it is `General`.
 
 ---

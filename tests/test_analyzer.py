@@ -1,5 +1,7 @@
 from datetime import datetime
 
+import pytest
+
 from git_chronos.analyzer import analyze_commits
 from git_chronos.git_parser import Commit
 
@@ -262,3 +264,90 @@ def test_aggregates_hours_for_same_task_across_sessions():
     assert result.task_hours == {"Backend": 1.0}
     assert result.total_hours == 1.0
     assert result.total_amount == 50.0
+
+
+def test_min_session_mins_bills_a_short_session_at_the_minimum():
+    commits = [make_commit(9, 0), make_commit(9, 5)]
+
+    result = analyze_commits(
+        commits=commits,
+        session_gap_hours=2,
+        buffer_mins=0,
+        hourly_rate=50.0,
+        currency="USD",
+        min_session_mins=15,
+    )
+
+    assert result.days[0].sessions[0].minutes == 15
+    assert result.total_hours == 0.25
+    assert result.total_amount == 12.5
+
+
+def test_min_session_mins_leaves_a_session_at_the_minimum_unchanged():
+    commits = [make_commit(9, 0), make_commit(9, 15)]
+
+    result = analyze_commits(
+        commits=commits,
+        session_gap_hours=2,
+        buffer_mins=0,
+        hourly_rate=50.0,
+        currency="USD",
+        min_session_mins=15,
+    )
+
+    assert result.days[0].sessions[0].minutes == 15
+    assert result.total_hours == 0.25
+
+
+def test_min_session_mins_leaves_a_longer_session_unchanged():
+    commits = [make_commit(9, 0), make_commit(9, 20)]
+
+    result = analyze_commits(
+        commits=commits,
+        session_gap_hours=2,
+        buffer_mins=0,
+        hourly_rate=50.0,
+        currency="USD",
+        min_session_mins=15,
+    )
+
+    assert result.days[0].sessions[0].minutes == 20
+    assert result.total_hours == pytest.approx(20 / 60)
+
+
+def test_min_session_mins_keeps_task_hours_consistent_with_the_floor():
+    commits = [
+        make_commit(9, 0, subject="TASK-1: start"),
+        make_commit(9, 2, subject="TASK-1: finish"),
+        make_commit(14, 0, subject="TASK-2: review"),
+        make_commit(14, 40, subject="TASK-2: ship"),
+    ]
+
+    result = analyze_commits(
+        commits=commits,
+        session_gap_hours=2,
+        buffer_mins=0,
+        hourly_rate=50.0,
+        currency="USD",
+        min_session_mins=15,
+    )
+
+    assert result.days[0].sessions[0].minutes == 15
+    assert result.days[0].sessions[1].minutes == 40
+    assert result.task_hours == {"TASK-1": 0.25, "TASK-2": pytest.approx(40 / 60)}
+    assert result.days[0].hours == sum(result.task_hours.values())
+
+
+def test_min_session_mins_default_keeps_short_sessions_as_measured():
+    commits = [make_commit(9, 0), make_commit(9, 5)]
+
+    result = analyze_commits(
+        commits=commits,
+        session_gap_hours=2,
+        buffer_mins=0,
+        hourly_rate=50.0,
+        currency="USD",
+    )
+
+    assert result.days[0].sessions[0].minutes == 5
+    assert result.total_hours == pytest.approx(5 / 60)

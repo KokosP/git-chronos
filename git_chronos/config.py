@@ -26,6 +26,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "algorithm": {
         "session_gap_hours": 2.0,
         "first_commit_buffer_mins": 30,
+        "min_session_mins": 0,
     },
     "reporting": {
         "company_name": "Freelance Inc.",
@@ -115,6 +116,7 @@ class Config:
     path: Path
     csv_delimiter: str = ","
     exclude_shas: tuple[str, ...] = ()
+    min_session_mins: int = 0
 
     @property
     def developer_email_label(self) -> str:
@@ -194,6 +196,7 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
             hourly_rate=float(raw["finance"]["hourly_rate"]),
             session_gap_hours=float(raw["algorithm"]["session_gap_hours"]),
             first_commit_buffer_mins=int(raw["algorithm"]["first_commit_buffer_mins"]),
+            min_session_mins=int(raw["algorithm"].get("min_session_mins", 0)),
             company_name=str(raw["reporting"]["company_name"]),
             client_name=str(raw["reporting"]["client_name"]),
             path=path,
@@ -209,5 +212,7 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
         raise ConfigError(f"{path}: algorithm.session_gap_hours must be > 0")
     if cfg.first_commit_buffer_mins < 0:
         raise ConfigError(f"{path}: algorithm.first_commit_buffer_mins must be >= 0")
+    if cfg.min_session_mins < 0:
+        raise ConfigError(f"{path}: algorithm.min_session_mins must be >= 0")
 
     return cfg, created

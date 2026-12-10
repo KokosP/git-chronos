@@ -13,10 +13,11 @@ from rich.console import Console
 
 from git_chronos.analyzer import AnalysisResult, DayReport, Session
 from git_chronos.config import Config
-from git_chronos.exporters.csv import HEADERS as CSV_HEADERS
+from git_chronos.exporters.csv import COMMIT_HEADERS, HEADERS as CSV_HEADERS
 from git_chronos.exporters.csv import export_csv
 from git_chronos.exporters.excel import export_excel
 from git_chronos.exporters.terminal import render_terminal
+from git_chronos.git_parser import Commit
 
 
 def _config(tmp_path):
@@ -126,3 +127,49 @@ def test_terminal_exporter_renders_with_a_non_utf8_console(tmp_path):
     assert "alpha" in output
     assert "Total due" in output
     assert "EUR" in output  # fallback for the unsupported euro symbol
+
+
+def _result_with_commits():
+    c1 = Commit(sha="abcdef1234567890", timestamp=datetime(2026, 11, 13, 9, 30), subject="alpha: initial work")
+    c2 = Commit(sha="1234567abcdef000", timestamp=datetime(2026, 11, 13, 10, 45), subject="alpha: follow up")
+    return AnalysisResult(
+        days=[
+            DayReport(day=date(2026, 11, 13), sessions=[
+                Session(datetime(2026, 11, 13, 9), datetime(2026, 11, 13, 10, 45), [c1, c2], "alpha"),
+            ]),
+        ],
+        hourly_rate=50.0,
+        currency="EUR",
+        task_hours={"alpha": 1.75},
+    )
+
+
+def test_terminal_exporter_verbose_lists_commits(tmp_path):
+    res = _result_with_commits()
+    cfg = _config(tmp_path)
+
+    quiet_stream = io.StringIO()
+    render_terminal(res, cfg, "example/repo", "13 Nov", console=Console(file=quiet_stream, force_terminal=False, width=100))
+    assert "Commits counted" not in quiet_stream.getvalue()
+    assert "abcdef1" not in quiet_stream.getvalue()
+
+    verbose_stream = io.StringIO()
+    render_terminal(res, cfg, "example/repo", "13 Nov", console=Console(file=verbose_stream, force_terminal=False, width=100), verbose=True)
+    out = verbose_stream.getvalue()
+    assert "Commits counted" in out
+    assert "2026-11-13 09:30" in out
+    assert "abcdef1" in out
+    assert "alpha: initial work" in out
+    assert "1234567" in out
+
+
+def test_csv_exporter_verbose_appends_commit_section(tmp_path):
+    path = export_csv(_result_with_commits(), _config(tmp_path), tmp_path, "13 Nov", verbose=True)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.reader(handle))
+
+    assert rows[0] == CSV_HEADERS
+    assert rows[2] == []
+    assert rows[3] == COMMIT_HEADERS
+    assert rows[4] == ["2026-11-13 09:30", "abcdef1", "alpha: initial work"]
+    assert rows[5] == ["2026-11-13 10:45", "1234567", "alpha: follow up"]

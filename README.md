@@ -56,6 +56,47 @@ pip install .
 
 ---
 
+## Docker
+
+Build the image from the repository root:
+
+```bash
+docker build -t git-chronos .
+```
+
+Git-Chronos reads the repository's local `.git` directory, so mount the
+repository at `/repo` when running the container. For the current directory:
+
+```bash
+docker run --rm -v "$PWD:/repo:ro" git-chronos analyze /repo
+```
+
+Replace `$PWD` with an absolute repository path to analyze a different project.
+The read-only (`:ro`) mount lets Git-Chronos inspect the repository without
+changing it.
+
+Git-Chronos also needs a configuration file with your Git author email. Create
+a persistent Docker configuration directory, then edit the generated
+`$HOME/.config/git-chronos/.git-chronos.toml` before analyzing a repository:
+
+```bash
+mkdir -p "$HOME/.config/git-chronos"
+docker run --rm \
+  -v "$HOME/.config/git-chronos:/root" \
+  git-chronos init
+```
+
+Mount that configuration together with the repository:
+
+```bash
+docker run --rm \
+  -v "$PWD:/repo:ro" \
+  -v "$HOME/.config/git-chronos:/root" \
+  git-chronos analyze /repo
+```
+
+---
+
 ## Quick start
 
 ```bash
@@ -263,6 +304,8 @@ flowchart LR
 
 ```text
 git-chronos/
+├── .dockerignore
+├── Dockerfile
 ├── git_chronos/
 │   ├── __init__.py
 │   ├── cli.py                 # Typer commands: init / status / analyze / tui

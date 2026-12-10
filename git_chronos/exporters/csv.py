@@ -12,14 +12,22 @@ from ..config import Config
 
 HEADERS = ["date", "sessions", "hours", "rate", "amount", "tasks"]
 
+COMMIT_HEADERS = ["timestamp", "sha", "subject"]
+
+
 def export_csv(
     result: AnalysisResult,
     config: Config,
     out_dir: Path,
     period_label: str,
     out_path: Path | None = None,
+    verbose: bool = False,
 ) -> Path:
-    """Write one row per day to a .csv file and return its path."""
+    """Write one row per day to a .csv file and return its path.
+
+    When ``verbose`` is true, appends a blank row followed by a ``COMMIT_HEADERS``
+    section listing each counted commit (timestamp, short SHA, subject).
+    """
     if out_path is None:
         filename = f"git-chronos-report-{datetime.now().strftime('%Y%m%d-%H%M%S')}.csv"
         out_path = Path(out_dir) / filename
@@ -38,4 +46,15 @@ def export_csv(
                 f"{hours * result.hourly_rate:.2f}",
                 ", ".join(day.tasks),
             ])
+        if verbose:
+            writer.writerow([])
+            writer.writerow(COMMIT_HEADERS)
+            for day in result.days:
+                for session in day.sessions:
+                    for commit in session.commits:
+                        writer.writerow([
+                            commit.timestamp.strftime("%Y-%m-%d %H:%M"),
+                            commit.sha[:7],
+                            commit.subject,
+                        ])
     return out_path

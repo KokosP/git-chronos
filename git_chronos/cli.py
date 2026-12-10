@@ -25,7 +25,7 @@ from .exporters.html import export_html
 from .exporters.excel import export_excel
 from .exporters.json import format_json
 from .exporters.terminal import render_terminal, safe_symbol
-from .git_parser import RepositoryError, get_commits
+from .git_parser import RepositoryError, detect_git_email, get_commits
 
 
 app = typer.Typer(
@@ -191,6 +191,18 @@ def _build_report(
             f"[yellow]No config found — created default:[/] {cfg.path}\n"
             "Set [bold]developer.email[/] to your Git author email and re-run.\n"
         )
+
+    if (
+        isinstance(cfg.developer_email, str)
+        and cfg.developer_email.strip().lower() == config_module.DEFAULT_EMAIL
+    ):
+        detected_email = detect_git_email(path)
+        if detected_email:
+            cfg = replace(cfg, developer_email=detected_email)
+            diagnostics.print(
+                f"[yellow]Using git config user.email ([bold]{escape(detected_email)}[/bold]) "
+                f"for this run. Save it as [bold]developer.email[/] in {cfg.path}.[/]"
+            )
 
     since_d, until_d, period_label = _resolve_period(period, since, until, diagnostics)
 
@@ -400,6 +412,12 @@ def analyze(
         "--delimiter",
         help="CSV field delimiter: ',', ';', or tab. Overrides [reporting] csv_delimiter.",
     ),
+    verbose: bool = typer.Option(
+        False,
+        "--verbose",
+        "-v",
+        help="List every counted commit (date-time, short SHA, subject).",
+    ),
 ) -> None:
     """Analyze a repository and report billable time."""
     if output is not None and export not in _FILE_EXPORTS:
@@ -436,7 +454,7 @@ def analyze(
         return
 
     if export in (Export.terminal, Export.both):
-        render_terminal(result, cfg, report.repo_label, period_label, console)
+        render_terminal(result, cfg, report.repo_label, period_label, console, verbose=verbose)
 
     out_dir = Path.cwd()
     out_path = None
@@ -455,7 +473,7 @@ def analyze(
         console.print(f"[green]Excel invoice saved:[/] {saved_path}")
 
     if export is Export.csv:
-        saved_path = export_csv(result, cfg, out_dir, period_label, out_path)
+        saved_path = export_csv(result, cfg, out_dir, period_label, out_path, verbose=verbose)
         console.print(f"[green]CSV report saved:[/] {saved_path}")
 
     if export is Export.html:

@@ -12,10 +12,12 @@ import toml
 
 CONFIG_FILENAME = ".git-chronos.toml"
 
+DEFAULT_EMAIL = "you@example.com"
+
 DEFAULT_CONFIG: dict[str, Any] = {
     "developer": {
         "name": "Your Name",
-        "email": "you@example.com",
+        "email": DEFAULT_EMAIL,
     },
     "finance": {
         "currency": "USD",

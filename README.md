@@ -114,6 +114,14 @@ If you commit from multiple addresses, list them in the `[developer]` section:
 email = ["work@example.com", "personal@example.com"]
 ```
 
+Need a one-off report for someone else's commits? `--author` overrides
+`developer.email` for a single run and leaves the config file untouched:
+
+```bash
+git-chronos analyze . --author coworker@example.com
+git-chronos analyze . --author a@example.com --author b@example.com
+```
+
 ---
 
 ## Commands
@@ -136,12 +144,14 @@ email = ["work@example.com", "personal@example.com"]
 | `--rate`, `-r` | Override the hourly rate for this run |
 | `--all` | Count commits across all branches and tags, not only HEAD |
 | `--delimiter` | CSV field delimiter: `,`, `;`, or tab. Overrides `[reporting] csv_delimiter` |
+| `--author`, `-a` | Analyze another author's commits for this run. Repeat the flag for several authors; overrides `developer.email` |
 | `--output`, `-o` | Output file or directory for `excel`, `csv`, and `both` exports |
 
 ```bash
 git-chronos analyze ~/work/client-app --period month --export both
 git-chronos analyze . --period custom --since 2026-10-01 --until 2026-10-15
 git-chronos analyze . --all --currency EUR --rate 40
+git-chronos analyze . --author coworker@example.com
 git-chronos analyze . --export csv
 git-chronos analyze . --export csv --delimiter ";"
 git-chronos analyze . --export csv -o report.csv

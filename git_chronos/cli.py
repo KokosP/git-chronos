@@ -198,17 +198,28 @@ def _build_report(
     all_branches: bool,
     diagnostics: Console,
     allow_empty: bool = False,
+    authors: Optional[list[str]] = None,
 ) -> _Report:
     """Config -> commits -> analysis, with CLI overrides applied.
 
-    Exits with a message on config/repository errors, and (unless
-    ``allow_empty``) when the period has no commits by the configured author.
+    ``authors`` overrides the configured email(s) for this run, like the
+    currency and rate overrides. Exits with a message on config/repository
+    errors, and (unless ``allow_empty``) when the period has no commits by
+    the selected author(s).
     """
     cfg, created = _load_or_fail(diagnostics)
     if currency:
         cfg = replace(cfg, currency=currency.strip().upper())
     if rate is not None:
         cfg = replace(cfg, hourly_rate=rate)
+    if authors:
+        cleaned = tuple(author.strip() for author in authors if author.strip())
+        if not cleaned:
+            diagnostics.print(
+                "[bold red]Invalid --author:[/] an author email is required"
+            )
+            raise typer.Exit(code=2)
+        cfg = replace(cfg, developer_email=cleaned)
     if created:
         diagnostics.print(
             f"[yellow]No config found — created default:[/] {cfg.path}\n"
@@ -242,7 +253,12 @@ def _build_report(
             f"[yellow]No commits by[/] {cfg.developer_email_label} "
             f"[yellow]in {path.resolve()} for the selected period.[/]"
         )
-        console.print("Check [bold]developer.email[/] in the config or widen the period.")
+        if authors:
+            console.print("Check the [bold]--author[/] value(s) or widen the period.")
+        else:
+            console.print(
+                "Check [bold]developer.email[/] in the config or widen the period."
+            )
         raise typer.Exit(code=0)
 
     result = analyze_commits(
@@ -442,6 +458,13 @@ def analyze(
         "--delimiter",
         help="CSV field delimiter: ',', ';', or tab. Overrides [reporting] csv_delimiter.",
     ),
+    authors: Optional[list[str]] = typer.Option(
+        None,
+        "--author",
+        "-a",
+        help="Analyze commits by this email instead of developer.email "
+        "(repeat the flag to analyze several authors).",
+    ),
     verbose: bool = typer.Option(
         False,
         "--verbose",
@@ -469,6 +492,7 @@ def analyze(
     report = _build_report(
         path, period, since, until, currency, rate, all_branches, diagnostics,
         allow_empty=export is Export.json,
+        authors=authors,
     )
     cfg, result, period_label = report.config, report.result, report.period_label
     if csv_delimiter is not None:

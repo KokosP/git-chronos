@@ -57,7 +57,7 @@ class Export(str, enum.Enum):
     both = "both"
 
 
-_FILE_EXPORTS = (Export.excel, Export.csv, Export.both)
+_FILE_EXPORTS = (Export.excel, Export.csv, Export.both, Export.md)
 
 
 def _open_file(path: Path, output: Console) -> None:

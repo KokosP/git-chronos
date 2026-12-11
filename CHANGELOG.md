@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Markdown report export via `--export md` (#45)
+- Billable floor via `[algorithm] min_session_mins` (#11)
+- `-o`/`--output` file or directory target for file exports (#9)
+- `--open` to launch the exported file after generation (#46)
+- TOTAL row in the CSV export (#47)
+- `-v`/`--verbose` lists counted commits in terminal and CSV output (#19)
+- Auto-detect `developer.email` from git config on first run (#18)
+- Docker image (`Dockerfile`, `python:3.12-slim`) with usage docs (#21)
+- `git-chronos doctor` diagnostics command (#16)
+- JSON export via `--export json` with clean stdout for piping (#2)
 - Interactive read-only session browser: `git-chronos tui [PATH]` (Textual) (#26)
 - Exclude specific commits from billing via `[exclude] shas` (full or 7+ char short SHAs) (#27)
 - Stats panel in the terminal report: longest commit streak and busiest weekday (#22)

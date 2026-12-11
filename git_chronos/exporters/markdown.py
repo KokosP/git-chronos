@@ -37,13 +37,9 @@ def export_markdown(
 
     # Build the markdown table rows
     rows: list[str] = []
-    total_hours = 0.0
-    total_amount = 0.0
     for day in result.days:
         hours = round(day.hours, 2)
         amount = hours * rate
-        total_hours += hours
-        total_amount += amount
         rows.append(
             f"| {day.day.isoformat()} | {len(day.sessions)} | {hours:.2f} | {_money(symbol, rate)} | {_money(symbol, amount)} | {', '.join(day.tasks)} |"
         )
@@ -63,7 +59,7 @@ def export_markdown(
     table_header = "| Date | Sessions | Hours | Rate | Amount | Tasks |\n"
     table_separator = "|------|----------|-------|------|--------|-------|\n"
     table_body = "\n".join(rows)
-    table_footer = f"| **TOTAL** | | **{total_hours:.2f}** | | **{_money(symbol, total_amount)}** | |\n"
+    table_footer = f"| **TOTAL** | | **{result.total_hours:.2f}** | | **{_money(symbol, result.total_amount)}** | |\n"
 
     document = header + table_header + table_separator + table_body + "\n" + table_footer
 

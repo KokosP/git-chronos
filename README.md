@@ -139,7 +139,7 @@ git-chronos analyze . --author a@example.com --author b@example.com
 |---|---|
 | `--period`, `-p` | `week`, `month` (default), or `custom` |
 | `--export`, `-e` | `terminal` (default), `excel`, `csv`, `json`, `html`, `md`, or `both` (terminal + excel) |
-| `--since` / `--until` | Date bounds `YYYY-MM-DD` (required for `--period custom`) |
+| `--since` / `--until` | Date bounds `YYYY-MM-DD` or `Nd` for N days ago (required for `--period custom`) |
 | `--currency`, `-c` | Override currency for this run (`USD`, `EUR`, `GBP`, …) |
 | `--rate`, `-r` | Override the hourly rate for this run |
 | `--all` | Count commits across all branches and tags, not only HEAD |
@@ -149,6 +149,7 @@ git-chronos analyze . --author a@example.com --author b@example.com
 
 ```bash
 git-chronos analyze ~/work/client-app --period month --export both
+git-chronos analyze . --period custom --since 7d              # the last 7 days
 git-chronos analyze . --period custom --since 2026-10-01 --until 2026-10-15
 git-chronos analyze . --all --currency EUR --rate 40
 git-chronos analyze . --author coworker@example.com

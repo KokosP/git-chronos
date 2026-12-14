@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import enum
 import os
+import re
 import platform
 import subprocess
 import sys
@@ -82,12 +83,26 @@ def _load_or_fail(output: Console) -> tuple[Config, bool]:
         raise typer.Exit(code=1) from exc
 
 
+_RELATIVE_DAY = re.compile(r"^(\d+)d$", re.IGNORECASE)
+
+
 def _parse_day(value: str, option: str, output: Console) -> date:
+    """Read a date bound: ``YYYY-MM-DD``, or ``Nd`` for N days before today (#5)."""
+    text = value.strip()
+    match = _RELATIVE_DAY.match(text)
+    if match:
+        days = int(match.group(1))
+        if days <= 0:
+            output.print(
+                f"[bold red]Invalid date for {option}:[/] {value} (expected YYYY-MM-DD or Nd, N > 0)"
+            )
+            raise typer.Exit(code=2)
+        return date.today() - timedelta(days=days)
     try:
-        return datetime.strptime(value, "%Y-%m-%d").date()
+        return datetime.strptime(text, "%Y-%m-%d").date()
     except ValueError:
         output.print(
-            f"[bold red]Invalid date for {option}:[/] {value} (expected YYYY-MM-DD)"
+            f"[bold red]Invalid date for {option}:[/] {value} (expected YYYY-MM-DD or Nd)"
         )
         raise typer.Exit(code=2)
 
@@ -102,7 +117,7 @@ def _resolve_period(
         return today - timedelta(days=30), today, "Last 30 days"
     if since is None:
         output.print(
-            "[bold red]--period custom requires --since YYYY-MM-DD[/] "
+            "[bold red]--period custom requires --since YYYY-MM-DD or Nd[/] "
             "(--until is optional, defaults to today)"
         )
         raise typer.Exit(code=2)
@@ -167,9 +182,9 @@ def status() -> None:
 # `tui` cannot drift apart.
 PATH_ARGUMENT = typer.Argument(Path("."), help="Path to the Git repository to analyze.")
 PERIOD_OPTION = typer.Option(Period.month, "--period", "-p", help="Reporting period.")
-SINCE_OPTION = typer.Option(None, "--since", help="Start date YYYY-MM-DD (custom period).")
+SINCE_OPTION = typer.Option(None, "--since", help="Start date YYYY-MM-DD or Nd, N days ago (custom period).")
 UNTIL_OPTION = typer.Option(
-    None, "--until", help="End date YYYY-MM-DD (custom period, default: today)."
+    None, "--until", help="End date YYYY-MM-DD or Nd, N days ago (custom period, default: today)."
 )
 CURRENCY_OPTION = typer.Option(
     None, "--currency", "-c", help="Override currency, e.g. USD, EUR, GBP."

@@ -12,8 +12,9 @@ import sys
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
+import toml
 import typer
 from git import Repo
 from git.exc import GitError
@@ -176,6 +177,145 @@ def status() -> None:
     table.add_row("Company", cfg.company_name)
     table.add_row("Client", cfg.client_name)
     console.print(table)
+
+
+config_app = typer.Typer(name="config", help="Show or update configuration values.")
+
+
+@config_app.command()
+def show() -> None:
+    """Show all current configuration key/value pairs."""
+    cfg, created = _load_or_fail(console)
+    if created:
+        console.print(
+            f"[yellow]No config found — created default:[/] {cfg.path}\n"
+            "Edit [bold]developer.email[/] to match your Git author email.\n"
+        )
+
+    table = Table(title=f"Git-Chronos v{__version__} — config", box=None)
+    table.add_column("Key", style="bold cyan")
+    table.add_column("Value")
+    table.add_row("developer.name", cfg.developer_name)
+    table.add_row("developer.email", cfg.developer_email_label)
+    table.add_row("finance.currency", cfg.currency)
+    table.add_row("finance.hourly_rate", f"{cfg.hourly_rate:g}")
+    table.add_row("algorithm.session_gap_hours", f"{cfg.session_gap_hours:g}")
+    table.add_row("algorithm.first_commit_buffer_mins", str(cfg.first_commit_buffer_mins))
+    table.add_row("algorithm.min_session_mins", str(cfg.min_session_mins))
+    table.add_row("reporting.company_name", cfg.company_name)
+    table.add_row("reporting.client_name", cfg.client_name)
+    table.add_row("reporting.csv_delimiter", repr(cfg.csv_delimiter))
+    console.print(table)
+
+
+@config_app.command("set")
+def config_set(
+    key: str = typer.Argument(..., help="Dotted key path, e.g. finance.hourly_rate"),
+    value: str = typer.Argument(..., help="New value for the key"),
+) -> None:
+    """Update a single configuration key and re-validate."""
+    cfg, _ = _load_or_fail(console)
+    path = cfg.path
+
+    # Parse the dotted key path
+    parts = key.split(".")
+    if len(parts) != 2:
+        console.print(f"[bold red]Invalid key:[/] {key} (expected section.field)")
+        raise typer.Exit(code=2)
+    section, field = parts
+
+    # Load raw TOML to preserve comments
+    try:
+        raw = toml.load(path)
+    except toml.TomlDecodeError as exc:
+        console.print(f"[bold red]Config error:[/] Cannot parse {path}: {exc}")
+        raise typer.Exit(code=1) from exc
+
+    # Validate section exists
+    if section not in raw:
+        console.print(f"[bold red]Unknown section:[/] {section}")
+        raise typer.Exit(code=2)
+
+    # Validate field exists in section
+    if field not in raw[section]:
+        console.print(f"[bold red]Unknown key:[/] {key}")
+        raise typer.Exit(code=2)
+
+    # Convert value based on field type (without modifying raw yet)
+    new_value: Any
+    try:
+        if section == "developer":
+            if field == "name":
+                new_value = value
+            elif field == "email":
+                new_value = value
+            else:
+                console.print(f"[bold red]Unknown key:[/] {key}")
+                raise typer.Exit(code=2)
+        elif section == "finance":
+            if field == "currency":
+                new_value = value.upper()
+            elif field == "hourly_rate":
+                new_value = float(value)
+            else:
+                console.print(f"[bold red]Unknown key:[/] {key}")
+                raise typer.Exit(code=2)
+        elif section == "algorithm":
+            if field == "session_gap_hours":
+                new_value = float(value)
+            elif field == "first_commit_buffer_mins":
+                new_value = int(value)
+            elif field == "min_session_mins":
+                new_value = int(value)
+            else:
+                console.print(f"[bold red]Unknown key:[/] {key}")
+                raise typer.Exit(code=2)
+        elif section == "reporting":
+            if field == "company_name":
+                new_value = value
+            elif field == "client_name":
+                new_value = value
+            elif field == "csv_delimiter":
+                new_value = value
+            else:
+                console.print(f"[bold red]Unknown key:[/] {key}")
+                raise typer.Exit(code=2)
+        else:
+            console.print(f"[bold red]Unknown section:[/] {section}")
+            raise typer.Exit(code=2)
+    except ValueError as exc:
+        console.print(f"[bold red]Invalid value:[/] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    # Apply the new value to raw data
+    raw[section][field] = new_value
+
+    # Validate by loading the modified config in-memory
+    try:
+        # Create a temporary config to validate
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.toml', delete=False) as f:
+            f.write(toml.dumps(raw))
+            temp_path = Path(f.name)
+        try:
+            config_module.load_config(temp_path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+    except ConfigError as exc:
+        console.print(f"[bold red]Config error:[/] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    # Write back only if validation passes
+    try:
+        path.write_text(toml.dumps(raw), encoding="utf-8")
+    except OSError as exc:
+        console.print(f"[bold red]Config error:[/] Cannot write {path}: {exc}")
+        raise typer.Exit(code=1) from exc
+
+    console.print(f"[green]Updated[/] {key} = {value}")
+
+
+app.add_typer(config_app)
 
 
 # Options shared by every command that analyzes a repository, so `analyze` and

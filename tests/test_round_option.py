@@ -205,34 +205,41 @@ class TestRoundConfigValidation:
 
 
 
+
 def test_round_option_and_config_cli(tmp_path, monkeypatch) -> None:
+    import re
     from typer.testing import CliRunner
     from git_chronos.cli import app
 
+    def _plain(output: str) -> str:
+        return re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", output)
+
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.setenv("TERM", "dumb")
 
     runner = CliRunner()
 
     for subcmd in ("analyze", "tui"):
         res_help = runner.invoke(app, [subcmd, "--help"])
-        assert res_help.exit_code == 0, res_help.output
-        assert "--round" in res_help.output
+        assert res_help.exit_code == 0, _plain(res_help.output)
+        assert "--round" in _plain(res_help.output)
 
     res_set = runner.invoke(app, ["config", "set", "algorithm.round_mins", "15"])
-    assert res_set.exit_code == 0, res_set.output
+    assert res_set.exit_code == 0, _plain(res_set.output)
 
     res_bad = runner.invoke(app, ["config", "set", "algorithm.round_mins", "-5"])
     assert res_bad.exit_code != 0
 
     res_show = runner.invoke(app, ["config", "show"])
-    assert res_show.exit_code == 0, res_show.output
-    assert "algorithm.round_mins" in res_show.output
+    assert res_show.exit_code == 0, _plain(res_show.output)
+    assert "algorithm.round_mins" in _plain(res_show.output)
 
     res_status = runner.invoke(app, ["status"])
-    assert res_status.exit_code == 0, res_status.output
-    assert "15 min" in res_status.output
+    assert res_status.exit_code == 0, _plain(res_status.output)
+    assert "15 min" in _plain(res_status.output)
 
     res_doctor = runner.invoke(app, ["doctor"])
-    assert res_doctor.exit_code == 0, res_doctor.output
-    assert "algorithm.round_mins" in res_doctor.output
+    assert res_doctor.exit_code == 0, _plain(res_doctor.output)
+    assert "algorithm.round_mins" in _plain(res_doctor.output)

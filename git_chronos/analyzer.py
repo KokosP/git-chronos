@@ -33,10 +33,16 @@ class Session:
 class DayReport:
     day: date
     sessions: list[Session] = field(default_factory=list)
+    round_mins: int = 0
 
     @property
     def hours(self) -> float:
-        return sum(s.minutes for s in self.sessions) / 60
+        total_minutes = sum(s.minutes for s in self.sessions)
+        if self.round_mins > 0:
+            # Round UP to nearest increment
+            import math
+            total_minutes = math.ceil(total_minutes / self.round_mins) * self.round_mins
+        return total_minutes / 60
 
     @property
     def tasks(self) -> list[str]:
@@ -100,6 +106,7 @@ def analyze_commits(
     currency: str,
     exclude_shas: Sequence[str] = (),
     min_session_mins: int = 0,
+    round_mins: int = 0,
 ) -> AnalysisResult:
     """Group commits into sessions and compute billable hours.
 
@@ -114,7 +121,9 @@ def analyze_commits(
     - a session is attributed to the first task pattern found in its
       commit subjects (``TASK-123:``, ``feature:``, ...);
     - commits whose SHA starts with any of ``exclude_shas`` are left out
-      entirely, as if they had never been made.
+      entirely, as if they had never been made;
+    - when ``round_mins`` > 0, each day's total is rounded UP to the nearest
+      increment (e.g., 15 for 15-minute billing increments).
     """
     prefixes = tuple(sha.lower() for sha in exclude_shas)
     kept = [c for c in commits if not (prefixes and c.sha.lower().startswith(prefixes))]
@@ -136,7 +145,7 @@ def analyze_commits(
             else:
                 groups.append([cur])
 
-        report = DayReport(day=day)
+        report = DayReport(day=day, round_mins=round_mins)
         for group in groups:
             session = Session(
                 start=group[0].timestamp - buffer,

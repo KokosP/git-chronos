@@ -174,6 +174,10 @@ def status() -> None:
         "Min session",
         f"{cfg.min_session_mins} min" if cfg.min_session_mins else "off",
     )
+    table.add_row(
+        "Round",
+        f"{cfg.round_mins} min" if cfg.round_mins else "off",
+    )
     table.add_row("Company", cfg.company_name)
     table.add_row("Client", cfg.client_name)
     console.print(table)
@@ -330,6 +334,7 @@ CURRENCY_OPTION = typer.Option(
     None, "--currency", "-c", help="Override currency, e.g. USD, EUR, GBP."
 )
 RATE_OPTION = typer.Option(None, "--rate", "-r", help="Override hourly rate from the config.")
+ROUND_OPTION = typer.Option(None, "--round", help="Round billable hours up to this many minutes (e.g., 15 for 15-minute increments).")
 ALL_BRANCHES_OPTION = typer.Option(
     False, "--all", help="Count commits across all branches, not only HEAD."
 )
@@ -424,6 +429,7 @@ def _build_report(
         currency=cfg.currency,
         exclude_shas=cfg.exclude_shas,
         min_session_mins=cfg.min_session_mins,
+        round_mins=cfg.round_mins,
     )
     return _Report(cfg, result, period_label, str(Path(path).resolve()))
 

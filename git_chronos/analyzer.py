@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+import math
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -40,7 +41,6 @@ class DayReport:
         total_minutes = sum(s.minutes for s in self.sessions)
         if self.round_mins > 0:
             # Round UP to nearest increment
-            import math
             total_minutes = math.ceil(total_minutes / self.round_mins) * self.round_mins
         return total_minutes / 60
 

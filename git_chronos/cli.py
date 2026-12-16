@@ -206,6 +206,7 @@ def show() -> None:
     table.add_row("algorithm.session_gap_hours", f"{cfg.session_gap_hours:g}")
     table.add_row("algorithm.first_commit_buffer_mins", str(cfg.first_commit_buffer_mins))
     table.add_row("algorithm.min_session_mins", str(cfg.min_session_mins))
+    table.add_row("algorithm.round_mins", str(cfg.round_mins))
     table.add_row("reporting.company_name", cfg.company_name)
     table.add_row("reporting.client_name", cfg.client_name)
     table.add_row("reporting.csv_delimiter", repr(cfg.csv_delimiter))
@@ -270,6 +271,8 @@ def config_set(
             elif field == "first_commit_buffer_mins":
                 new_value = int(value)
             elif field == "min_session_mins":
+                new_value = int(value)
+            elif field == "round_mins":
                 new_value = int(value)
             else:
                 console.print(f"[bold red]Unknown key:[/] {key}")
@@ -359,6 +362,7 @@ def _build_report(
     diagnostics: Console,
     allow_empty: bool = False,
     authors: Optional[list[str]] = None,
+    round: Optional[int] = None,
 ) -> _Report:
     """Config -> commits -> analysis, with CLI overrides applied.
 
@@ -518,6 +522,7 @@ def doctor(
                 ("algorithm.session_gap_hours", f"{cfg.session_gap_hours:g}"),
                 ("algorithm.first_commit_buffer_mins", cfg.first_commit_buffer_mins),
                 ("algorithm.min_session_mins", cfg.min_session_mins),
+                ("algorithm.round_mins", cfg.round_mins),
                 ("reporting.company_name", cfg.company_name),
                 ("reporting.client_name", cfg.client_name),
                 ("reporting.csv_delimiter", repr(cfg.csv_delimiter)),
@@ -632,6 +637,7 @@ def analyze(
         "-v",
         help="List every counted commit (date-time, short SHA, subject).",
     ),
+    round: Optional[int] = ROUND_OPTION,
 ) -> None:
     """Analyze a repository and report billable time."""
     if output is not None and export not in _FILE_EXPORTS:
@@ -654,6 +660,7 @@ def analyze(
         path, period, since, until, currency, rate, all_branches, diagnostics,
         allow_empty=export is Export.json,
         authors=authors,
+        round=round,
     )
     cfg, result, period_label = report.config, report.result, report.period_label
     if csv_delimiter is not None:
@@ -717,10 +724,12 @@ def tui(
     currency: Optional[str] = CURRENCY_OPTION,
     rate: Optional[float] = RATE_OPTION,
     all_branches: bool = ALL_BRANCHES_OPTION,
+    round: Optional[int] = ROUND_OPTION,
 ) -> None:
     """Browse the analyzed period in an interactive terminal UI."""
     report = _build_report(
-        path, period, since, until, currency, rate, all_branches, console
+        path, period, since, until, currency, rate, all_branches, console,
+        round=round,
     )
     # Imported lazily so the other commands don't pay Textual's startup cost.
     from .tui.app import ChronosApp

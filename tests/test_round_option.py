@@ -202,3 +202,37 @@ class TestRoundConfigValidation:
         cfg, _ = load_config(tmp_path / ".git-chronos.toml")
 
         assert cfg.round_mins == 0
+
+
+
+def test_round_option_and_config_cli(tmp_path, monkeypatch) -> None:
+    from typer.testing import CliRunner
+    from git_chronos.cli import app
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+
+    runner = CliRunner()
+
+    for subcmd in ("analyze", "tui"):
+        res_help = runner.invoke(app, [subcmd, "--help"])
+        assert res_help.exit_code == 0, res_help.output
+        assert "--round" in res_help.output
+
+    res_set = runner.invoke(app, ["config", "set", "algorithm.round_mins", "15"])
+    assert res_set.exit_code == 0, res_set.output
+
+    res_bad = runner.invoke(app, ["config", "set", "algorithm.round_mins", "-5"])
+    assert res_bad.exit_code != 0
+
+    res_show = runner.invoke(app, ["config", "show"])
+    assert res_show.exit_code == 0, res_show.output
+    assert "algorithm.round_mins" in res_show.output
+
+    res_status = runner.invoke(app, ["status"])
+    assert res_status.exit_code == 0, res_status.output
+    assert "15 min" in res_status.output
+
+    res_doctor = runner.invoke(app, ["doctor"])
+    assert res_doctor.exit_code == 0, res_doctor.output
+    assert "algorithm.round_mins" in res_doctor.output

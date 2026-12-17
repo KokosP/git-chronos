@@ -376,6 +376,8 @@ def _build_report(
         cfg = replace(cfg, currency=currency.strip().upper())
     if rate is not None:
         cfg = replace(cfg, hourly_rate=rate)
+    if round is not None:
+        cfg = replace(cfg, round_mins=round)
     if authors:
         cleaned = tuple(author.strip() for author in authors if author.strip())
         if not cleaned:

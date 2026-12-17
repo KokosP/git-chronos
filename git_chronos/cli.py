@@ -174,6 +174,10 @@ def status() -> None:
         "Min session",
         f"{cfg.min_session_mins} min" if cfg.min_session_mins else "off",
     )
+    table.add_row(
+        "Round",
+        f"{cfg.round_mins} min" if cfg.round_mins else "off",
+    )
     table.add_row("Company", cfg.company_name)
     table.add_row("Client", cfg.client_name)
     console.print(table)
@@ -202,6 +206,7 @@ def show() -> None:
     table.add_row("algorithm.session_gap_hours", f"{cfg.session_gap_hours:g}")
     table.add_row("algorithm.first_commit_buffer_mins", str(cfg.first_commit_buffer_mins))
     table.add_row("algorithm.min_session_mins", str(cfg.min_session_mins))
+    table.add_row("algorithm.round_mins", str(cfg.round_mins))
     table.add_row("reporting.company_name", cfg.company_name)
     table.add_row("reporting.client_name", cfg.client_name)
     table.add_row("reporting.csv_delimiter", repr(cfg.csv_delimiter))
@@ -267,6 +272,8 @@ def config_set(
                 new_value = int(value)
             elif field == "min_session_mins":
                 new_value = int(value)
+            elif field == "round_mins":
+                new_value = int(value)
             else:
                 console.print(f"[bold red]Unknown key:[/] {key}")
                 raise typer.Exit(code=2)
@@ -330,6 +337,7 @@ CURRENCY_OPTION = typer.Option(
     None, "--currency", "-c", help="Override currency, e.g. USD, EUR, GBP."
 )
 RATE_OPTION = typer.Option(None, "--rate", "-r", help="Override hourly rate from the config.")
+ROUND_OPTION = typer.Option(None, "--round", help="Round billable hours up to this many minutes (e.g., 15 for 15-minute increments).")
 ALL_BRANCHES_OPTION = typer.Option(
     False, "--all", help="Count commits across all branches, not only HEAD."
 )
@@ -354,6 +362,7 @@ def _build_report(
     diagnostics: Console,
     allow_empty: bool = False,
     authors: Optional[list[str]] = None,
+    round: Optional[int] = None,
 ) -> _Report:
     """Config -> commits -> analysis, with CLI overrides applied.
 
@@ -367,6 +376,8 @@ def _build_report(
         cfg = replace(cfg, currency=currency.strip().upper())
     if rate is not None:
         cfg = replace(cfg, hourly_rate=rate)
+    if round is not None:
+        cfg = replace(cfg, round_mins=round)
     if authors:
         cleaned = tuple(author.strip() for author in authors if author.strip())
         if not cleaned:
@@ -424,6 +435,7 @@ def _build_report(
         currency=cfg.currency,
         exclude_shas=cfg.exclude_shas,
         min_session_mins=cfg.min_session_mins,
+        round_mins=cfg.round_mins,
     )
     return _Report(cfg, result, period_label, str(Path(path).resolve()))
 
@@ -512,6 +524,7 @@ def doctor(
                 ("algorithm.session_gap_hours", f"{cfg.session_gap_hours:g}"),
                 ("algorithm.first_commit_buffer_mins", cfg.first_commit_buffer_mins),
                 ("algorithm.min_session_mins", cfg.min_session_mins),
+                ("algorithm.round_mins", cfg.round_mins),
                 ("reporting.company_name", cfg.company_name),
                 ("reporting.client_name", cfg.client_name),
                 ("reporting.csv_delimiter", repr(cfg.csv_delimiter)),
@@ -626,6 +639,7 @@ def analyze(
         "-v",
         help="List every counted commit (date-time, short SHA, subject).",
     ),
+    round: Optional[int] = ROUND_OPTION,
 ) -> None:
     """Analyze a repository and report billable time."""
     if output is not None and export not in _FILE_EXPORTS:
@@ -648,6 +662,7 @@ def analyze(
         path, period, since, until, currency, rate, all_branches, diagnostics,
         allow_empty=export is Export.json,
         authors=authors,
+        round=round,
     )
     cfg, result, period_label = report.config, report.result, report.period_label
     if csv_delimiter is not None:
@@ -711,10 +726,12 @@ def tui(
     currency: Optional[str] = CURRENCY_OPTION,
     rate: Optional[float] = RATE_OPTION,
     all_branches: bool = ALL_BRANCHES_OPTION,
+    round: Optional[int] = ROUND_OPTION,
 ) -> None:
     """Browse the analyzed period in an interactive terminal UI."""
     report = _build_report(
-        path, period, since, until, currency, rate, all_branches, console
+        path, period, since, until, currency, rate, all_branches, console,
+        round=round,
     )
     # Imported lazily so the other commands don't pay Textual's startup cost.
     from .tui.app import ChronosApp

@@ -165,7 +165,9 @@ git-chronos analyze . --export md -o report.md
 `tui` takes the same `--period`, `--since`/`--until`, `--currency`, `--rate` and
 `--all` options as `analyze`. It shows the summary (repository, period, rate,
 total) above a scrollable tree of days, sessions and commits. Navigate with the
-arrow keys, collapse or expand a node with Enter, and quit with `q` or Ctrl+C.
+arrow keys, collapse or expand a node with Enter, press `/` to filter sessions
+by task name (case-insensitive) and `Esc` to clear the filter, and quit with
+`q` or Ctrl+C.
 
 ```bash
 git-chronos tui . --period custom --since 2026-10-01

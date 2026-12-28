@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -159,6 +159,11 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
     except toml.TomlDecodeError as exc:
         raise ConfigError(f"Cannot parse {path}: {exc}") from exc
 
+    return _config_from_raw(raw, path), created
+
+
+def _config_from_raw(raw: dict[str, Any], path: Path) -> Config:
+    """Validate a parsed config dict and build a ``Config`` pointing at ``path``."""
     for section, keys in _REQUIRED_KEYS.items():
         if section not in raw:
             raise ConfigError(f"{path}: missing [{section}] section")
@@ -220,4 +225,88 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
     if cfg.round_mins < 0:
         raise ConfigError(f"{path}: algorithm.round_mins must be >= 0")
 
-    return cfg, created
+    return cfg
+
+
+_REPO_OVERRIDE_KEYS: dict[str, frozenset[str]] = {
+    "developer": frozenset({"name", "email"}),
+    "finance": frozenset({"currency", "hourly_rate"}),
+    "algorithm": frozenset(
+        {
+            "session_gap_hours",
+            "first_commit_buffer_mins",
+            "min_session_mins",
+            "round_mins",
+        }
+    ),
+    "reporting": frozenset({"company_name", "client_name", "csv_delimiter"}),
+    "exclude": frozenset({"shas"}),
+}
+
+
+def _raw_from_config(cfg: Config) -> dict[str, Any]:
+    """Rebuild the raw dict a ``Config`` came from, for merging overrides."""
+    email: Any = (
+        list(cfg.developer_email) if isinstance(cfg.developer_email, tuple) else cfg.developer_email
+    )
+    return {
+        "developer": {"name": cfg.developer_name, "email": email},
+        "finance": {"currency": cfg.currency, "hourly_rate": cfg.hourly_rate},
+        "algorithm": {
+            "session_gap_hours": cfg.session_gap_hours,
+            "first_commit_buffer_mins": cfg.first_commit_buffer_mins,
+            "min_session_mins": cfg.min_session_mins,
+            "round_mins": cfg.round_mins,
+        },
+        "reporting": {
+            "company_name": cfg.company_name,
+            "client_name": cfg.client_name,
+            "csv_delimiter": cfg.csv_delimiter,
+        },
+        "exclude": {"shas": list(cfg.exclude_shas)},
+    }
+
+
+def merge_repo_config(base: Config, repo_path: Path) -> Config:
+    """Merge ``<repo_path>/.git-chronos.toml`` over the user-level ``base``.
+
+    Only keys the repository file defines are overridden (repo wins per
+    key); a defined ``exclude.shas`` replaces the user list rather than
+    extending it. A missing file returns ``base`` unchanged. Unknown
+    sections or keys raise ``ConfigError`` naming the repository file, as
+    do invalid values -- the merged result goes through the same
+    validation as a user config. The returned config keeps ``base.path``
+    (the user config location).
+    """
+    repo_file = Path(repo_path) / CONFIG_FILENAME
+    if not repo_file.exists():
+        return base
+    try:
+        if repo_file.resolve() == base.path.resolve():
+            return base
+    except OSError:
+        pass
+
+    try:
+        overrides = toml.load(repo_file)
+    except toml.TomlDecodeError as exc:
+        raise ConfigError(f"Cannot parse {repo_file}: {exc}") from exc
+    except OSError as exc:
+        raise ConfigError(f"Cannot read {repo_file}: {exc}") from exc
+
+    if not isinstance(overrides, dict):
+        raise ConfigError(f"{repo_file}: must be a set of [section] tables")
+    for section, values in overrides.items():
+        if section not in _REPO_OVERRIDE_KEYS:
+            raise ConfigError(f"{repo_file}: unknown section [{section}]")
+        if not isinstance(values, dict):
+            raise ConfigError(f"{repo_file}: [{section}] must be a table")
+        for key in values:
+            if key not in _REPO_OVERRIDE_KEYS[section]:
+                raise ConfigError(f"{repo_file}: unknown key {section}.{key}")
+
+    merged = _raw_from_config(base)
+    for section, values in overrides.items():
+        merged.setdefault(section, {}).update(values)
+
+    return replace(_config_from_raw(merged, repo_file), path=base.path)

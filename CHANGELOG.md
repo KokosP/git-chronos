@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Per-repository config overrides via `<repo>/.git-chronos.toml` (#49)
 - `-a`/`--author` overrides `developer.email` for a single run (repeatable) (#17)
 - Markdown report export via `--export md` (#45)
 - Billable floor via `[algorithm] min_session_mins` (#11)

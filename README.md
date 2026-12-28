@@ -321,6 +321,26 @@ A short SHA excludes every commit whose SHA starts with it.
 Known symbols: `$`, `€`, `£`, `¥`, `₹`, `₽`, `₴`, `₸` and more — any other ISO
 code is used as-is (`SEK25.00`).
 
+### Per-repository overrides
+
+If the analyzed repository contains a `.git-chronos.toml` in its root, the
+keys defined there override the user config for that repository only:
+
+```toml
+[finance]
+hourly_rate = 40.0                  # different rate for this client
+
+[exclude]
+shas = ["3f9c2a1"]                  # commits never billed in this repo
+```
+
+Only the keys present in the repo file are overridden; everything else
+still comes from `~/.git-chronos.toml`. A repo `exclude.shas` list replaces
+the user list rather than extending it, so repeat any user SHAs you still
+want excluded. CLI flags (`--rate`, `--currency`, `--author`, `--round`)
+still take precedence for a single run. With no repo file, behavior is
+unchanged. Unknown sections or keys in the repo file are rejected.
+
 ---
 
 ## How the time is counted

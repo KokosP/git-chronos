@@ -366,12 +366,20 @@ def _build_report(
 ) -> _Report:
     """Config -> commits -> analysis, with CLI overrides applied.
 
+    Precedence: CLI flags > ``<repo>/.git-chronos.toml`` > user config.
     ``authors`` overrides the configured email(s) for this run, like the
     currency and rate overrides. Exits with a message on config/repository
     errors, and (unless ``allow_empty``) when the period has no commits by
     the selected author(s).
     """
     cfg, created = _load_or_fail(diagnostics)
+    # Per-repository overrides (<repo>/.git-chronos.toml) win over the user
+    # config per key; the CLI flags below still win over both.
+    try:
+        cfg = config_module.merge_repo_config(cfg, path)
+    except ConfigError as exc:
+        diagnostics.print(f"[bold red]Config error:[/] {exc}")
+        raise typer.Exit(code=1) from exc
     if currency:
         cfg = replace(cfg, currency=currency.strip().upper())
     if rate is not None:

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import toml
 from git import Actor, Repo
-from textual.widgets import Footer, Static, Tree
+from textual.widgets import Footer, Input, Static, Tree
 from typer.testing import CliRunner
 
 from git_chronos import config as config_module
@@ -167,6 +167,164 @@ def test_empty_result_shows_placeholder(tmp_path):
             return [node.label.plain for node in tree.root.children]
 
     assert _run(scenario()) == ["No commits in this period."]
+
+
+# --- filtering ----------------------------------------------------------------
+
+
+def _outline(tree: Tree) -> list[tuple[str, list[str]]]:
+    return [
+        (day.label.plain.split()[0], [s.label.plain for s in day.children])
+        for day in tree.root.children
+    ]
+
+
+async def _type(pilot, text: str) -> None:
+    for char in text:
+        await pilot.press(char)
+
+
+def test_slash_focuses_filter_input(tmp_path):
+    async def scenario():
+        app = _app(tmp_path)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            filter_input = app.query_one("#filter", Input)
+            tree = app.query_one("#sessions", Tree)
+            was_hidden = not filter_input.display
+            tree_focused = app.focused is tree
+            await pilot.press("/")
+            await pilot.pause()
+            return was_hidden, tree_focused, filter_input.display, app.focused is filter_input
+
+    was_hidden, tree_focused, shown, focused = _run(scenario())
+
+    assert was_hidden
+    assert tree_focused
+    assert shown
+    assert focused
+
+
+def test_filter_narrows_sessions_by_task_case_insensitively(tmp_path):
+    async def scenario():
+        app = _app(tmp_path)
+        async with app.run_test() as pilot:
+            tree = app.query_one("#sessions", Tree)
+            await pilot.press("/")
+            await _type(pilot, "alp")  # live filtering on each keystroke
+            await pilot.pause()
+            partial = _outline(tree)
+            await _type(pilot, "ha")
+            await pilot.pause()
+            summary = str(app.query_one("#summary", Static).render())
+            return partial, _outline(tree), summary
+
+    partial, filtered, summary = _run(scenario())
+
+    assert [date for date, _ in partial] == ["2026-11-13"]
+    assert [date for date, _ in filtered] == ["2026-11-13"]
+    assert len(filtered[0][1]) == 1
+    assert "ALPHA-1" in filtered[0][1][0]
+    # Summary header stays intact while filtering.
+    assert "example/repo" in summary
+    assert "€225.00" in summary
+
+
+def test_filter_omits_days_without_matching_sessions(tmp_path):
+    async def scenario():
+        app = _app(tmp_path)
+        async with app.run_test() as pilot:
+            tree = app.query_one("#sessions", Tree)
+            await pilot.press("/")
+            await _type(pilot, "GENERAL")
+            await pilot.pause()
+            return _outline(tree)
+
+    outline = _run(scenario())
+
+    assert [date for date, _ in outline] == ["2026-11-14"]
+    assert len(outline[0][1]) == 1
+    assert "General" in outline[0][1][0]
+
+
+def test_filter_with_no_matches_shows_no_sessions(tmp_path):
+    async def scenario():
+        app = _app(tmp_path)
+        async with app.run_test() as pilot:
+            tree = app.query_one("#sessions", Tree)
+            await pilot.press("/")
+            await _type(pilot, "zzz")
+            await pilot.pause()
+            return _outline(tree)
+
+    assert _run(scenario()) == []
+
+
+def test_typing_in_filter_does_not_quit(tmp_path):
+    async def scenario():
+        app = _app(tmp_path)
+        async with app.run_test() as pilot:
+            filter_input = app.query_one("#filter", Input)
+            await pilot.press("/")
+            await pilot.press("q")
+            await pilot.pause()
+            return filter_input.value, app.return_code
+
+    value, return_code = _run(scenario())
+
+    assert value == "q"
+    assert return_code is None
+
+
+def test_escape_clears_filter_and_restores_full_tree(tmp_path):
+    async def scenario():
+        app = _app(tmp_path)
+        async with app.run_test() as pilot:
+            tree = app.query_one("#sessions", Tree)
+            filter_input = app.query_one("#filter", Input)
+            await pilot.press("/")
+            await _type(pilot, "docs")
+            await pilot.pause()
+            filtered = _outline(tree)
+            await pilot.press("escape")
+            await pilot.pause()
+            return (
+                filtered,
+                _outline(tree),
+                filter_input.value,
+                filter_input.display,
+                app.focused is tree,
+            )
+
+    filtered, restored, value, shown, tree_focused = _run(scenario())
+
+    assert [date for date, _ in filtered] == ["2026-11-13"]
+    assert len(filtered[0][1]) == 1 and "docs" in filtered[0][1][0]
+    assert [date for date, _ in restored] == ["2026-11-13", "2026-11-14"]
+    assert [len(sessions) for _, sessions in restored] == [2, 1]
+    assert value == ""
+    assert not shown
+    assert tree_focused
+
+
+def test_enter_keeps_filter_and_returns_to_tree(tmp_path):
+    async def scenario():
+        app = _app(tmp_path)
+        async with app.run_test() as pilot:
+            tree = app.query_one("#sessions", Tree)
+            filter_input = app.query_one("#filter", Input)
+            await pilot.press("/")
+            await _type(pilot, "docs")
+            await pilot.pause()
+            await pilot.press("enter")
+            await pilot.pause()
+            return _outline(tree), filter_input.value, app.focused is tree
+
+    outline, value, tree_focused = _run(scenario())
+
+    assert [date for date, _ in outline] == ["2026-11-13"]
+    assert value == "docs"
+    assert tree_focused
 
 
 # --- exiting ------------------------------------------------------------------
